@@ -204,6 +204,38 @@
     marks.innerHTML = m ?
       '<div class="mark mark--from" style="--x:' + m.fx + ';--y:' + m.fy + '"></div>' +
       '<div class="mark mark--to" style="--x:' + m.tx + ';--y:' + m.ty + '"></div>' : '';
+    renderTrail();
+  }
+
+  /* 試走的痕跡：每一步一條箭頭、起點虛線圈、落點編號 */
+  function renderTrail() {
+    var trail = document.getElementById('trail');
+    var svg = document.getElementById('trail-lines');
+    if (!S.draft || S.draft.game.moves.length <= S.draft.start) { trail.innerHTML = ''; svg.innerHTML = ''; return; }
+    var dm = S.draft.game.moves.slice(S.draft.start);
+    var lines = '', badges = {}, order = [];
+    dm.forEach(function (mv, i) {
+      var x1 = mv.fx + .5, y1 = mv.fy + .5, x2 = mv.tx + .5, y2 = mv.ty + .5;
+      var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy);
+      var ux = dx / len, uy = dy / len, a = .3, b = Math.min(.47, len - a);
+      var side = mv.piece.side, last = i === dm.length - 1;
+      lines += '<circle class="trail-from is-' + side + '" cx="' + x1 + '" cy="' + y1 + '" r=".4"/>';
+      if (len - a - b > .02) lines += '<line class="trail-line is-' + side + (last ? ' is-last' : '') + '" x1="' + (x1 + ux * a) + '" y1="' + (y1 + uy * a) +
+        '" x2="' + (x2 - ux * b) + '" y2="' + (y2 - uy * b) + '" marker-end="url(#trail-head-' + side + ')"/>';
+      var k = mv.tx + ',' + mv.ty;
+      if (!badges[k]) { badges[k] = { x: mv.tx, y: mv.ty, n: [], side: side }; order.push(k); }
+      badges[k].n.push(i + 1); badges[k].side = side;
+    });
+    svg.innerHTML = '<defs>' + ['r', 'b'].map(function (sd) {
+      return '<marker id="trail-head-' + sd + '" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">' +
+        '<path class="trail-head is-' + sd + '" d="M0 0L10 5L0 10z"/></marker>';
+    }).join('') + '</defs>' + lines;
+    var flip = S.layout === 'face' && S.draft.by === 'b';
+    trail.innerHTML = order.map(function (k) {
+      var bd = badges[k], n = bd.n.join('·');
+      return '<span class="trail-badge is-' + bd.side + (flip ? ' is-flipped' : '') + (n.length > 2 ? ' is-wide' : '') +
+        '" style="--x:' + bd.x + ';--y:' + bd.y + '">' + n + '</span>';
+    }).join('');
   }
 
   function nudge(x, y) {

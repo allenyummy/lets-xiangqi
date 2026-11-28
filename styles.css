@@ -447,3 +447,29 @@ body.is-drafting .board-lines text { fill: var(--mark); }
   .table { align-content: center; }
 }
 html, body { touch-action: manipulation; }
+
+/* ---------- 試走痕跡 ---------- */
+.trail-lines { position: absolute; inset: var(--pad); width: calc(100% - 2 * var(--pad)); height: calc(100% - 2 * var(--pad)); pointer-events: none; overflow: visible; }
+.trail-line { stroke-width: .09; stroke-linecap: round; opacity: .55; }
+.trail-line.is-last { opacity: .9; }
+.trail-line.is-r, .trail-head.is-r { stroke: var(--red); fill: var(--red); }
+.trail-line.is-b, .trail-head.is-b { stroke: var(--black); fill: var(--black); }
+.trail-head { stroke: none; }
+.trail-from { fill: none; stroke-width: .05; stroke-dasharray: .12 .1; opacity: .7; }
+.trail-from.is-r { stroke: var(--red); }
+.trail-from.is-b { stroke: var(--black); }
+.trail { position: absolute; inset: var(--pad); pointer-events: none; z-index: 6; }
+.trail-badge {
+  position: absolute; left: 0; top: 0;
+  --bs: max(20px, calc(var(--cell) * .5));
+  min-width: var(--bs); height: var(--bs); padding: 0 4px;
+  margin: calc(var(--bs) / -2) 0 0 calc(var(--bs) / -2);
+  display: grid; place-items: center; border-radius: 999px;
+  font: 700 max(13px, calc(var(--cell) * .32))/1 var(--font-ui); color: #FFF;
+  box-shadow: 0 0 0 2px var(--draft);
+  translate: calc((var(--x) + .5 + .34) * var(--cell)) calc((var(--y) + .5 - .34) * var(--cell));
+}
+.trail-badge.is-wide { margin-left: calc(var(--bs) * -.75); }
+.trail-badge.is-r { background: var(--red); }
+.trail-badge.is-b { background: var(--black); }
+.trail-badge.is-flipped { rotate: 180deg; }
