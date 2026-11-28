@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F5E1C8">
+  <meta name="description" content="在同一台平板或手機上，和家人朋友面對面下象棋。">
+  <title>來下象棋</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-layout="face" data-phase="play">
+  <main class="table" id="table">
+    <section class="seat seat--b" data-side="b" aria-label="黑方"></section>
+
+    <div class="board-wrap">
+      <div class="board" id="board" tabindex="0" role="application"
+           aria-label="象棋棋盤。用方向鍵移動游標，按 Enter 拿起或放下棋子。"
+           aria-describedby="board-live">
+        <svg class="board-lines" id="board-lines" aria-hidden="true"></svg>
+        <div class="marks" id="marks" aria-hidden="true"></div>
+        <div class="pieces" id="pieces" aria-hidden="true"></div>
+        <div class="cursor" id="cursor" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <section class="seat seat--r" data-side="r" aria-label="紅方"></section>
+  </main>
+
+  <p class="sr-only" id="board-live" aria-live="polite"></p>
+
+  <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="sheet-title">設定</h2>
+        <button class="icon-btn" type="button" data-action="close-sheet" aria-label="關閉設定">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+
+      <fieldset class="field">
+        <legend>兩個人怎麼坐</legend>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="layout" value="face"><span><b>面對面</b>黑方的字轉向對面</span></label>
+          <label><input type="radio" name="layout" value="side"><span><b>坐同一邊</b>所有字都朝下方</span></label>
+        </div>
+      </fieldset>
+
+      <div class="field field--row">
+        <label for="sound-toggle"><b>落子聲音</b><span id="sound-note">開著</span></label>
+        <input class="switch" type="checkbox" id="sound-toggle" role="switch">
+      </div>
+
+      <details class="rules">
+        <summary>棋子怎麼走</summary>
+        <dl>
+          <div><dt>帥／將</dt><dd>在九宮裡，一次走一格直線。兩個將帥不能在同一直線上直接相對。</dd></div>
+          <div><dt>仕／士</dt><dd>在九宮裡，一次走一格斜線。</dd></div>
+          <div><dt>相／象</dt><dd>走「田」字斜對角，不能過河；田字中間有子擋住就不能走。</dd></div>
+          <div><dt>傌／馬</dt><dd>走「日」字；往外跳的那一邊緊貼著有子，就跳不過去。</dd></div>
+          <div><dt>俥／車</dt><dd>直線走，格數不限，不能跳過棋子。</dd></div>
+          <div><dt>炮／砲</dt><dd>直線走，格數不限；吃子時中間要剛好隔一顆棋子。</dd></div>
+          <div><dt>兵／卒</dt><dd>一次一格往前；過河以後也可以往左右走，但不能後退。</dd></div>
+        </dl>
+        <p>走完一步後，對方沒有任何一步能解除危機（或根本無棋可走），就輸了。</p>
+      </details>
+
+      <div class="field field--danger">
+        <button class="btn btn--quiet btn--wide" type="button" data-action="ask-restart">重新開一盤</button>
+        <div class="confirm" id="restart-confirm" hidden>
+          <p>目前這盤會被清掉，確定嗎？</p>
+          <div class="confirm-actions">
+            <button class="btn btn--quiet" type="button" data-action="cancel-restart">先不要</button>
+            <button class="btn btn--primary" type="button" data-action="restart">確定，重新開始</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
