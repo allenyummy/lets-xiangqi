@@ -148,6 +148,19 @@
     return false;
   }
 
+  /* 正在將 side 的那些棋子。 */
+  function checkers(b, side) {
+    var k = findKing(b, side), out = [];
+    if (!k) return out;
+    var opp = other(side);
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var p = b[y][x];
+      if (!p || p.side !== opp) continue;
+      if (pseudoMoves(b, x, y).some(function (t) { return t.x === k.x && t.y === k.y; })) out.push({ x: x, y: y, piece: p });
+    }
+    return out;
+  }
+
   function applyToBoard(b, m) {
     var nb = cloneBoard(b);
     nb[m.ty][m.tx] = nb[m.fy][m.fx];
@@ -325,7 +338,7 @@
   var api = {
     W: W, H: H, NAMES: NAMES, SIDE_NAME: SIDE_NAME,
     Game: Game, initialBoard: initialBoard, legalMovesFrom: legalMovesFrom,
-    checkMove: checkMove, inCheck: inCheck, notation: notation, other: other, explain: explain
+    checkMove: checkMove, inCheck: inCheck, notation: notation, other: other, explain: explain, checkers: checkers
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.XQ = api;

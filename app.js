@@ -4,7 +4,6 @@
 
   var XQ = window.XQ;
   var STORE_KEY = 'lets-xiangqi:v1';
-  var TRAY_MAX = 7;
 
   var ICON = {
     undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg>',
@@ -34,7 +33,8 @@
     msg: { r: null, b: null },
     cursor: { x: 4, y: 9 },
     undoAsk: null,        // { by: 'r'|'b', plies: 1|2 } 悔棋請求，等對方同意
-    draft: null           // { by: 'r'|'b', game: Game } 試走中，不會算進棋局
+    draft: null,          // { by, game, start } 試走中，不會算進棋局
+    confirmNew: null      // 終局按「再來一盤」後，等這一方確認
   };
 
   function load() {
@@ -47,6 +47,12 @@
       S.sound = d.sound !== false;
       S.phase = d.phase === 'review' ? 'review' : 'play';
       S.reviewAt = Math.min(d.reviewAt || 0, S.game.moves.length);
+      if (d.undoAsk && (d.undoAsk.by === 'r' || d.undoAsk.by === 'b')) S.undoAsk = { by: d.undoAsk.by, plies: d.undoAsk.plies === 2 ? 2 : 1 };
+      if (d.draft && (d.draft.by === 'r' || d.draft.by === 'b')) {
+        var dg = new XQ.Game(S.game.history());
+        (d.draft.moves || []).forEach(function (m) { dg.play(m.fx, m.fy, m.tx, m.ty); });
+        S.draft = { by: d.draft.by, game: dg, start: S.game.moves.length };
+      }
     } catch (e) { /* 讀不到就開新的一盤 */ }
     if (S.game.status().over && S.phase === 'play') S.phase = 'over';
     if (S.phase === 'review' && !S.game.status().over) S.phase = 'play';
@@ -56,7 +62,8 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         history: S.game.history(), layout: S.layout, sound: S.sound,
-        phase: S.phase, reviewAt: S.reviewAt
+        phase: S.phase, reviewAt: S.reviewAt, undoAsk: S.undoAsk,
+        draft: S.draft ? { by: S.draft.by, moves: S.draft.game.history().slice(S.draft.start) } : null
       }));
     } catch (e) { /* 私密模式等情況下無法儲存，不影響對局 */ }
   }
@@ -251,77 +258,98 @@
     return mv.slice(mv.length - plies).map(function (m) { return m.text; }).join('、');
   }
 
+  function trayMax(side) {
+    var seat = document.querySelector('.seat--' + side);
+    var w = seat ? seat.clientWidth - 40 : 300;
+    return Math.max(4, Math.min(15, Math.floor(w / 31)));
+  }
+
   function cardHTML(side) {
     var name = XQ.SIDE_NAME[side];
-    var oppName = XQ.SIDE_NAME[XQ.other(side)];
-    var main = '', sub = '', subAlert = false, actions = '', actionsCls = '';
+    var opp = XQ.other(side), oppName = XQ.SIDE_NAME[opp];
+    var main = '', sub = '', subAlert = false, actions = '', actionsCls = '', tag = '';
     var moves = S.game.moves;
-    var settings = '<button class="icon-btn icon-btn--label" type="button" data-action="open-sheet" data-from="' + side + '" aria-label="設定與走法說明' + (S.sound ? '' : '（目前靜音）') + '">' +
+    var settings = '<button class="icon-btn" type="button" data-action="open-sheet" data-from="' + side + '" aria-label="設定與走法說明' + (S.sound ? '' : '（目前靜音）') + '">' +
       (S.sound ? ICON.gear : ICON.mute) + '<span>' + (S.sound ? '設定' : '靜音') + '</span></button>';
-    var tag = settings;
+    var draftBtn = '<button class="icon-btn" type="button" data-action="draft-start" aria-label="試走：推敲之後的變化，不會算進棋局">' + ICON.draft + '<span>試走</span></button>';
     var trayMoves = moves, trayN = moves.length;
 
     if (S.draft) {
       var dg = S.draft.game, k = dg.moves.length - S.draft.start;
       trayMoves = dg.moves; trayN = dg.moves.length;
+      tag = settings;
       if (S.draft.by === side) {
         var dst = dg.status();
         main = '試走中';
         if (S.msg[side]) { sub = S.msg[side].text; subAlert = S.msg[side].alert; }
         else if (dst.over) sub = '試到這裡：' + (dst.winner ? XQ.SIDE_NAME[dst.winner] + '會贏' : '和棋');
-        else if (S.sel) sub = '試走' + XQ.SIDE_NAME[dg.turn] + '：點要放的位置';
-        else sub = (k ? '試了 ' + k + ' 步，' : '') + '換' + XQ.SIDE_NAME[dg.turn] + '（試走）';
+        else if (S.sel) sub = '幫' + XQ.SIDE_NAME[dg.turn] + '試一步：點要放的位置';
+        else if (!k) sub = '兩邊都能動，隨意試，不會算進棋局';
+        else sub = '試了 ' + k + ' 步，換' + XQ.SIDE_NAME[dg.turn];
         actions = btn('draft-back', '退一步', { icon: 'undo', disabled: !k }) +
-          btn('draft-end', '回到棋局', { cls: 'btn--primary btn--grow' });
+          btn('draft-end', '回到棋局', { cls: 'btn--primary' });
       } else {
-        main = XQ.SIDE_NAME[S.draft.by] + '正在試走';
-        sub = '棋局停在第 ' + S.draft.start + ' 步，試走不會算進去';
+        main = XQ.SIDE_NAME[S.draft.by] + '在試走';
+        sub = '棋局停在第 ' + S.draft.start + ' 步，試走不算數';
+        actions = btn('draft-end', '請他回到棋局');
       }
     } else if (S.undoAsk) {
       var ask = S.undoAsk;
+      tag = settings;
       if (ask.by === side) {
-        main = '等' + oppName + '同意悔棋';
+        main = '等' + oppName + '同意';
         sub = '想收回：' + undoText(ask.plies);
         actions = btn('undo-cancel', '不悔了');
       } else {
         main = oppName + '想悔棋';
-        sub = '要讓他收回 ' + undoText(ask.plies) + ' 嗎？';
-        actions = btn('undo-yes', '同意', { cls: 'btn--primary btn--grow', icon: 'yes' }) + btn('undo-no', '不同意', { cls: 'btn--quiet btn--grow' });
+        sub = '讓他收回 ' + undoText(ask.plies) + ' 嗎？';
+        actions = btn('undo-yes', '同意', { cls: 'btn--primary', icon: 'yes' }) + btn('undo-no', '不同意');
       }
     } else if (S.phase === 'play') {
       var st = S.game.status();
       var active = S.game.turn === side;
+      tag = (moves.length ? draftBtn : '') + settings;
       if (active) {
         main = '輪到' + name;
-        var pick = S.sel ? '拿起了「' + XQ.NAMES[side][S.game.board[S.sel.y][S.sel.x].type] + '」，點要放的位置' : '';
+        var lm = moves[moves.length - 1];
+        var pick = S.sel ? '拿起「' + XQ.NAMES[side][S.game.board[S.sel.y][S.sel.x].type] + '」，點要放的位置' : '';
         if (S.msg[side]) { sub = S.msg[side].text; subAlert = S.msg[side].alert; }
-        else if (st.check) { sub = '被將軍了！' + (pick || '先解圍'); subAlert = true; }
+        else if (st.check) {
+          var ck = XQ.checkers(S.game.board, side).map(function (c) { return XQ.NAMES[c.piece.side][c.piece.type]; });
+          sub = pick || ('被' + oppName + '的' + (ck.join('、') || '將') + '將軍了！先解圍');
+          subAlert = true;
+        }
         else if (pick) sub = pick;
-        else sub = moves.length ? '點一顆自己的棋子' : '紅方先走，點一顆紅色棋子';
-        if (S.msg[side] && S.msg[side].help) actions += btn('open-rules', '看走法', { icon: 'help' });
+        else if (lm) sub = oppName + '剛走 ' + lm.text;
+        else sub = '紅方先走，點一顆紅色棋子';
+        if (S.msg[side] && S.msg[side].help) actions = btn('open-rules', '看走法', { icon: 'help' });
       } else {
         main = '等' + oppName + '走';
-        var lm = lastMoveOf(side);
-        sub = lm ? '你剛走了 ' + lm.text : '你是' + name;
-        if (S.msg[side]) sub = S.msg[side].text;
-        if (undoPliesFor(side)) actions += btn('undo-ask', '悔棋', { icon: 'undo', aria: '悔棋，請對方同意收回 ' + undoText(1) });
+        sub = S.msg[side] ? S.msg[side].text : (moves.length ? '' : '紅方先走');
+        if (undoPliesFor(side)) actions = btn('undo-ask', '悔棋', { icon: 'undo', aria: '悔棋：請' + oppName + '同意收回 ' + undoText(1) });
       }
-      if (moves.length || active) actions += btn('draft-start', '試走', { icon: 'draft', aria: '試走：推演之後的變化，不會算進棋局' });
     } else if (S.phase === 'over') {
       var r = S.game.status();
       var last = moves[moves.length - 1];
-      if (!r.winner) { main = '和棋'; sub = '雙方都沒有能過河攻擊的子了'; }
-      else if (r.winner === side) {
-        main = name + '贏了！';
-        sub = r.reason === 'mate' ? '用 ' + last.text + ' 將死' + oppName : oppName + '已經無棋可走';
+      tag = settings;
+      if (S.confirmNew === side) {
+        main = '再來一盤？';
+        sub = '這盤會清掉，也不能復盤了';
+        actions = btn('new-cancel', '先不要', { cls: 'btn--primary' }) + btn('new-game', '清掉，再來一盤', { cls: 'btn--danger' });
       } else {
-        main = name + '輸了';
-        sub = r.reason === 'mate' ? '被 ' + last.text + ' 將死' : '沒有棋可以走了';
+        if (!r.winner) { main = '和棋'; sub = '雙方都沒有能過河攻擊的子了'; }
+        else if (r.winner === side) {
+          main = name + '贏了！';
+          sub = r.reason === 'mate' ? '用 ' + last.text + ' 將死' + oppName : oppName + '已經無棋可走';
+        } else {
+          main = name + '輸了';
+          sub = r.reason === 'mate' ? '被 ' + last.text + ' 將死' : '沒有棋可以走了';
+        }
+        actionsCls = ' actions--over';
+        actions = btn('start-review', '復盤', { cls: 'btn--primary', icon: 'review' }) +
+          btn('new-ask', '再來一盤', { icon: 'again' });
+        if (undoPliesFor(side)) actions += btn('undo-ask', '悔棋', { icon: 'undo', aria: '悔棋：請' + oppName + '同意收回 ' + undoText(undoPliesFor(side)) });
       }
-      actionsCls = ' actions--over';
-      actions = btn('new-game', '再來一盤', { cls: 'btn--primary', icon: 'again' }) +
-        btn('start-review', '復盤', { icon: 'review' });
-      if (undoPliesFor(side)) actions += btn('undo-ask', '悔棋', { icon: 'undo', aria: '悔棋，請對方同意收回 ' + undoText(undoPliesFor(side)) });
     } else {
       var N = moves.length, i = S.reviewAt;
       tag = btn('end-review', '離開', { icon: 'close', cls: 'btn--quiet btn--small' });
@@ -329,24 +357,24 @@
       sub = i === 0 ? '共 ' + N + ' 步，按「下一步」開始看' : XQ.SIDE_NAME[moves[i - 1].piece.side] + '　' + moves[i - 1].text;
       actionsCls = ' actions--review';
       actions =
-        btn('review-first', '', { icon: 'first', cls: 'btn--quiet btn--icon', disabled: i === 0, aria: '回到開局' }) +
         btn('review-prev', '上一步', { icon: 'prev', disabled: i === 0 }) +
         btn('review-next', '下一步', { iconAfter: 'next', cls: 'btn--primary', disabled: i === N }) +
-        btn('review-last', '', { icon: 'last', cls: 'btn--quiet btn--icon', disabled: i === N, aria: '跳到最後一步' });
+        '<input class="scrub" type="range" min="0" max="' + N + '" value="' + i + '" data-action="review-scrub" aria-label="拖曳跳到第幾步">';
       trayN = i;
     }
 
     var caps = capturedBy(side, trayMoves, trayN);
-    var shown = caps.slice(0, caps.length > TRAY_MAX ? TRAY_MAX - 1 : TRAY_MAX);
+    var max = trayMax(side);
+    var shown = caps.slice(0, caps.length > max ? max - 1 : max);
     var tray = shown.map(function (p) {
       return '<span class="chip is-' + p.side + '">' + XQ.NAMES[p.side][p.type] + '</span>';
     }).join('') + (caps.length > shown.length ? '<span class="chip chip--more">+' + (caps.length - shown.length) + '</span>' : '');
     var trayLabel = caps.length ? name + '吃掉了' + caps.map(function (p) { return XQ.NAMES[p.side][p.type]; }).join('、') : name + '還沒有吃到子';
 
     return '<div class="card' + (S.draft && S.draft.by === side ? ' is-drafting' : '') + '">' +
-      '<div class="status"><p class="status-main">' + main + '</p>' +
-      '<p class="status-sub' + (subAlert ? ' is-alert' : '') + '">' + sub + '</p></div>' +
+      '<p class="status-main">' + main + '</p>' +
       '<div class="side-tag">' + tag + '</div>' +
+      '<p class="status-sub' + (subAlert ? ' is-alert' : '') + '">' + (sub || '') + '</p>' +
       '<div class="tray" role="img" aria-label="' + trayLabel + '">' + (tray || '<span class="tray-empty">還沒有吃到子</span>') + '</div>' +
       '<div class="actions' + actionsCls + '">' + actions + '</div>' +
       '</div>';
@@ -357,7 +385,16 @@
     ['r', 'b'].forEach(function (side) {
       var seat = document.querySelector('.seat--' + side);
       var html = cardHTML(side);
-      if (html !== lastCardHTML[side]) {
+      var dragging = document.activeElement && document.activeElement.classList.contains('scrub') && seat.contains(document.activeElement);
+      if (dragging && html !== lastCardHTML[side]) {
+        // 正在拖曳復盤滑桿：只換文字，不要把滑桿換掉
+        var tmp = document.createElement('div'); tmp.innerHTML = html;
+        ['.status-main', '.status-sub', '.tray'].forEach(function (q) { seat.querySelector(q).innerHTML = tmp.querySelector(q).innerHTML; });
+        ['review-prev', 'review-next'].forEach(function (a) {
+          seat.querySelector('[data-action="' + a + '"]').disabled = tmp.querySelector('[data-action="' + a + '"]').disabled;
+        });
+        lastCardHTML[side] = '';
+      } else if (html !== lastCardHTML[side]) {
         // 只在內容改變時重畫，保留按鈕焦點
         var focused = document.activeElement && seat.contains(document.activeElement) ? document.activeElement.getAttribute('data-action') : null;
         seat.innerHTML = html;
@@ -450,7 +487,7 @@
       text += (st.check ? '將軍！' : '') + '輪到' + XQ.SIDE_NAME[g.turn] + '。';
     }
     announce(text);
-    if (!S.draft) save();
+    save();
     render();
   }
 
@@ -466,7 +503,7 @@
 
   function newGame() {
     S.game = new XQ.Game();
-    S.sel = null; S.phase = 'play'; S.reviewAt = 0; S.undoAsk = null; S.draft = null;
+    S.sel = null; S.phase = 'play'; S.reviewAt = 0; S.undoAsk = null; S.draft = null; S.confirmNew = null;
     say(null);
     announce('新的一盤，紅方先走');
     save();
@@ -524,6 +561,22 @@
 
   document.addEventListener('keydown', function (e) {
     if (document.getElementById('sheet').open) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target.matches && e.target.matches('input'))) return;
+    var key = e.key.toLowerCase();
+    if (key === 'escape') {
+      if (S.undoAsk) { actions['undo-cancel'](); return; }
+      if (S.confirmNew) { actions['new-cancel'](); return; }
+      if (S.draft && !S.sel) { actions['draft-end'](); return; }
+    }
+    if (S.phase === 'play' && !S.undoAsk && !S.draft && key === 'u') {
+      var who = ['r', 'b'].filter(function (s) { return undoPliesFor(s); })[0];
+      if (who) { S.undoAsk = { by: who, plies: undoPliesFor(who) }; announce(XQ.SIDE_NAME[who] + '想悔棋'); save(); render(); }
+      return;
+    }
+    if (S.phase === 'play' && !S.undoAsk && key === 't') {
+      if (S.draft) actions['draft-end'](); else if (S.game.moves.length) actions['draft-start']();
+      return;
+    }
     if (S.phase !== 'review') return;
     var map = { ArrowLeft: -1, ArrowRight: 1 };
     if (e.key in map) { e.preventDefault(); setReview(S.reviewAt + map[e.key]); }
@@ -539,8 +592,15 @@
     resetConfirm();
     var details = sheet.querySelector('.rules');
     details.open = !!rules;
+    sheet.querySelectorAll('.rules [data-piece]').forEach(function (row) {
+      row.classList.toggle('is-focus', !!rules && row.getAttribute('data-piece') === rules);
+    });
     sheet.showModal();
-    if (rules) details.querySelector('summary').focus();
+    if (rules) {
+      var row = sheet.querySelector('.rules .is-focus');
+      (row || details.querySelector('summary')).scrollIntoView({ block: 'center' });
+      details.querySelector('summary').focus({ preventScroll: true });
+    }
   }
 
   var actions = {
@@ -549,32 +609,36 @@
       S.undoAsk = { by: side, plies: undoPliesFor(side) };
       S.sel = null; say(null);
       announce(XQ.SIDE_NAME[side] + '想悔棋，等' + XQ.SIDE_NAME[XQ.other(side)] + '同意');
-      render();
+      save(); render();
     },
     'undo-yes': function () { applyUndo(S.undoAsk.plies); },
-    'undo-no': function () { var by = S.undoAsk.by; S.undoAsk = null; say(by, XQ.SIDE_NAME[XQ.other(by)] + '不同意悔棋'); announce('不同意悔棋'); render(); },
-    'undo-cancel': function () { S.undoAsk = null; say(null); render(); },
+    'undo-no': function () { var by = S.undoAsk.by; S.undoAsk = null; say(by, XQ.SIDE_NAME[XQ.other(by)] + '不同意悔棋'); announce('不同意悔棋'); save(); render(); },
+    'undo-cancel': function () { S.undoAsk = null; say(null); save(); render(); },
     'draft-start': function (b) {
-      var side = b.closest('.seat').getAttribute('data-side');
+      var side = b ? b.closest('.seat').getAttribute('data-side') : S.game.turn;
       S.draft = { by: side, game: new XQ.Game(S.game.history()), start: S.game.moves.length };
       S.sel = null; say(null);
       announce(XQ.SIDE_NAME[side] + '開始試走，試走不會算進棋局');
-      render();
+      save(); render();
     },
     'draft-back': function () {
       if (S.draft.game.moves.length > S.draft.start) S.draft.game.undo();
-      S.sel = null; say(null); render();
+      S.sel = null; say(null); save(); render();
     },
-    'draft-end': function () { S.draft = null; S.sel = null; say(null); announce('回到實際棋局'); render(); },
+    'draft-end': function () { S.draft = null; S.sel = null; say(null); announce('回到實際棋局'); save(); render(); },
+    'new-ask': function (b) { S.confirmNew = b.closest('.seat').getAttribute('data-side'); announce('確定要清掉這盤，再來一盤嗎？'); render(); },
+    'new-cancel': function () { S.confirmNew = null; render(); },
     'new-game': newGame,
     'start-review': function () { S.phase = 'review'; S.reviewAt = 0; announce('復盤開始，共 ' + S.game.moves.length + ' 步'); save(); render(); },
     'end-review': function () { S.phase = 'over'; announce('離開復盤'); save(); render(); },
-    'review-first': function () { setReview(0); },
     'review-prev': function () { setReview(S.reviewAt - 1); },
     'review-next': function () { setReview(S.reviewAt + 1); },
-    'review-last': function () { setReview(S.game.moves.length); },
     'open-sheet': function (b) { openSheet(b.getAttribute('data-from'), false); },
-    'open-rules': function (b) { openSheet(b.closest('.seat').getAttribute('data-side'), true); },
+    'open-rules': function (b) {
+      var side = b.closest('.seat').getAttribute('data-side');
+      var g = shownGame(), sel = S.sel && g.board[S.sel.y][S.sel.x];
+      openSheet(side, sel ? sel.type : 'all');
+    },
     'close-sheet': function () { sheet.close(); },
     'ask-restart': function () {
       document.getElementById('restart-confirm').hidden = false;
@@ -602,6 +666,12 @@
     document.getElementById('sound-toggle').checked = S.sound;
     document.getElementById('sound-note').textContent = S.sound ? '開著，落子時會「叩」一聲' : '關著，安靜下棋';
   }
+
+  document.addEventListener('input', function (e) {
+    if (!e.target.matches || !e.target.matches('.scrub')) return;
+    setReview(+e.target.value);
+    document.querySelectorAll('.scrub').forEach(function (r) { if (r !== e.target) r.value = e.target.value; });
+  });
 
   sheet.addEventListener('change', function (e) {
     if (e.target.name === 'layout') { S.layout = e.target.value; save(); render(); }

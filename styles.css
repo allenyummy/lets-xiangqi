@@ -48,30 +48,48 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--action); outline-offset: 3px; border-radius: 12px; }
 .sr-only { position: absolute; top: 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* ---------- 版面：卡片取自己的高度，棋盤吃掉剩下的空間 ---------- */
+/* ---------- 版面：棋盤大小只看螢幕，不隨狀態改變；卡片在自己的座位裡調整 ---------- */
+
+[hidden] { display: none !important; }
+
+:root {
+  --gap: 12px;
+  --seat-min: 140px;
+  --board-pad: 6px;
+  --cell: min(
+    calc((100vw - 2 * var(--gutter) - 2 * var(--board-pad)) / 9),
+    calc((100dvh - 2 * var(--gutter) - 2 * var(--gap) - 2 * var(--seat-min) - 2 * var(--board-pad)) / 10)
+  );
+}
 
 .table {
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
   padding: max(var(--gutter), env(safe-area-inset-top)) var(--gutter) max(var(--gutter), env(safe-area-inset-bottom));
-  gap: 12px;
+  gap: var(--gap);
 }
-.seat { display: flex; min-width: 0; }
+.seat { display: flex; min-width: 0; min-height: 0; container: seat / size; }
 .seat--b { align-items: flex-start; }
 .seat--r { align-items: flex-end; }
-.board-wrap { container-type: size; min-height: 0; min-width: 0; display: grid; place-items: center; position: relative; }
+.board-wrap { display: grid; place-items: center; }
 
 @media (orientation: landscape) and (min-width: 820px) {
+  :root {
+    --seat-w: clamp(300px, 26vw, 400px);
+    --cell: min(
+      calc((100dvh - 2 * var(--gutter) - 2 * var(--board-pad)) / 10),
+      calc((100vw - 2 * var(--gutter) - 2 * var(--seat-w) - 2 * 24px - 2 * var(--board-pad)) / 9)
+    );
+  }
   .table {
     grid-template-rows: minmax(0, 1fr);
-    grid-template-columns: minmax(320px, 1fr) minmax(0, 1.5fr) minmax(320px, 1fr);
+    grid-template-columns: var(--seat-w) 1fr var(--seat-w);
     gap: 24px;
   }
-  .seat--b { order: 3; align-items: flex-start; }
-  .seat--r { order: 1; align-items: flex-end; }
+  .seat--b { order: 3; }
+  .seat--r { order: 1; }
   .board-wrap { order: 2; }
-  .card { max-width: 400px; }
 }
 
 /* ---------- 玩家卡片 ---------- */
@@ -82,14 +100,15 @@ button { font: inherit; color: inherit; }
   container: card / inline-size;
   width: 100%;
   max-width: 480px;
+  max-height: 100%;
   margin-inline: auto;
   border-radius: var(--radius-card);
   padding: 14px 14px 14px 18px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "status side" "tray tray" "actions actions";
+  grid-template-areas: "main side" "sub sub" "tray tray" "actions actions";
   align-items: center;
-  gap: 8px 12px;
+  gap: 4px 10px;
   box-shadow: inset 0 0 0 2px var(--line-soft);
   transition: box-shadow .4s var(--ease-out);
 }
@@ -104,31 +123,27 @@ button { font: inherit; color: inherit; }
 .seat.is-active .card::before { clip-path: inset(0 0 0 0 round var(--radius-card)); }
 body[data-layout="face"] .seat--b .card { rotate: 180deg; }
 
-/* 等待的一方：收成一列，把空間讓給棋盤 */
-.seat:not(.is-active) .card { grid-template-areas: "status actions side"; grid-template-columns: minmax(0, 1fr) auto auto; padding-block: 10px; }
-.seat:not(.is-active) .actions > .btn { flex: none; }
-.seat:not(.is-active) .tray { display: none; }
-
-.status { grid-area: status; min-width: 0; }
 .status-main {
-  margin: 0;
+  grid-area: main; margin: 0; min-width: 0;
   font: 400 30px/1.15 var(--font-display);
   letter-spacing: .02em;
-  text-wrap: balance;
+  color: var(--ink-2);
 }
-.status-sub { margin: 4px 0 0; color: var(--ink-2); font-size: 17px; line-height: 1.4; }
+.status-sub {
+  grid-area: sub; margin: 0; min-width: 0;
+  color: var(--ink-2); font-size: 17px; line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .seat.is-active .status-main { color: var(--side-color); }
-.seat:not(.is-active) .status-main { color: var(--ink-2); font-size: 22px; }
-.seat:not(.is-active) .status-sub { font-size: 15px; margin-top: 2px; }
+body[data-phase="review"] .seat .status-main { color: var(--ink); }
 .seat--r { --side-color: var(--red); }
 .seat--b { --side-color: var(--black); }
 .status-sub.is-alert { color: var(--red); font-weight: 700; }
 .card.is-drafting .status-main { color: var(--mark); }
 
-.side-tag { grid-area: side; align-self: start; display: flex; }
-.seat:not(.is-active) .side-tag { align-self: center; }
+.side-tag { grid-area: side; display: flex; gap: 6px; }
 
-.tray { grid-area: tray; display: flex; flex-wrap: nowrap; gap: 3px; min-height: 28px; align-items: center; overflow: hidden; }
+.tray { grid-area: tray; display: flex; flex-wrap: nowrap; gap: 3px; min-height: 28px; align-items: center; overflow: hidden; margin-top: 4px; }
 .tray-empty { color: var(--ink-2); font-size: 15px; }
 .tray .chip {
   flex: none;
@@ -144,16 +159,34 @@ body[data-layout="face"] .seat--b .card { rotate: 180deg; }
 .tray .chip--more { width: auto; padding: 0 8px; border-radius: 14px; color: var(--ink-2); font: 700 15px/1 var(--font-ui); box-shadow: inset 0 0 0 1.5px var(--line-soft); }
 @keyframes chip-in { from { transform: scale(.4); opacity: 0; } }
 
-.actions { grid-area: actions; display: flex; gap: 8px; }
+.actions { grid-area: actions; display: flex; gap: 8px; margin-top: 6px; }
 .actions:empty { display: none; }
+.status-sub:empty { display: none; }
 .actions > .btn { flex: 1 1 0; }
-.actions--over { display: grid; grid-template-columns: 1fr 1fr; }
-.actions--over:has(> :nth-child(3)) { grid-template-columns: 1.3fr 1fr auto; }
+.actions--over { display: grid; grid-template-columns: 1.2fr 1fr; }
+.actions--over:has(> :nth-child(3)) { grid-template-columns: 1.1fr 1.1fr auto; }
 .actions--over > :nth-child(3) { padding: 0 14px; }
-.actions--review { display: grid; grid-template-columns: 48px 1fr 1fr 48px; gap: 6px; }
-.actions--review .btn { padding: 0 8px; gap: 4px; font-size: 18px; }
-.actions--review .btn svg { width: 20px; height: 20px; }
-.actions--review .btn--icon { width: 48px; }
+.actions--review { display: grid; grid-template-columns: 1fr 1fr; }
+.actions--review .scrub { grid-column: 1 / -1; }
+
+/* 座位不夠高時，依序收起：吃子列 → 縮小字與間距 */
+@container seat (max-height: 214px) {
+  .tray { display: none; }
+  .actions--review .scrub { display: none; }
+}
+@container seat (max-height: 176px) {
+  .card { padding: 10px 12px 10px 16px; gap: 2px 8px; grid-template-areas: "main main" "sub sub" "actions side"; }
+  .side-tag .icon-btn { min-height: 48px; }
+  .card:has(.actions:empty) { grid-template-areas: "main side" "sub sub"; }
+  .status-main { font-size: 24px; }
+  .status-sub { font-size: 15px; }
+  .actions { margin-top: 4px; }
+  .btn { min-height: 48px; font-size: 17px; }
+}
+@container card (max-width: 400px) {
+  .actions--over .btn { padding: 0 10px; gap: 4px; font-size: 18px; }
+  .actions--over .btn:not(:nth-child(3)) svg { display: none; }
+}
 
 /* ---------- 按鈕 ---------- */
 
@@ -179,8 +212,7 @@ body[data-layout="face"] .seat--b .card { rotate: 180deg; }
 .btn--wide { width: 100%; }
 .btn--small { min-height: 48px; padding: 0 14px; font-size: 17px; }
 .btn--icon { padding: 0; width: 56px; flex: none; }
-.btn:disabled { cursor: default; background: transparent; color: #A0887A; box-shadow: inset 0 0 0 1.5px var(--line-soft); }
-.seat:not(.is-active) .btn { min-height: 48px; padding: 0 14px; font-size: 17px; }
+.btn:disabled { cursor: default; background: transparent; color: #8C7262; box-shadow: inset 0 0 0 1.5px var(--line-soft); }
 .seat:not(.is-active) .btn--quiet { background: rgba(255, 255, 255, .6); }
 
 .icon-btn {
@@ -196,8 +228,7 @@ body[data-layout="face"] .seat--b .card { rotate: 180deg; }
 /* ---------- 棋盤 ---------- */
 
 .board {
-  --pad: 6px;
-  --cell: min(calc((100cqw - 2 * var(--pad)) / 9), calc((100cqh - 2 * var(--pad)) / 10));
+  --pad: var(--board-pad);
   position: relative;
   width: calc(var(--cell) * 9 + 2 * var(--pad));
   height: calc(var(--cell) * 10 + 2 * var(--pad));
@@ -274,6 +305,7 @@ body[data-layout="face"] .piece.is-b .glyph { rotate: 180deg; }
 
 body[data-phase="review"] .board { cursor: default; }
 .seat.is-winner .status-main { font-size: 34px; }
+@container seat (max-height: 176px) { .seat.is-winner .status-main { font-size: 26px; } }
 .step-count { font-variant-numeric: tabular-nums; }
 
 /* ---------- 設定面板 ---------- */
@@ -350,24 +382,19 @@ body[data-phase="review"] .board { cursor: default; }
 .confirm p { margin: 0; font-weight: 700; }
 .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-/* ---------- 矮螢幕：終局與復盤時把吃子列收起來 ---------- */
-
-@media (max-height: 760px) {
-  .card { padding: 10px 12px 10px 16px; gap: 6px 10px; }
-  .status-main { font-size: 26px; }
-  .status-sub { font-size: 16px; }
-  body[data-phase="over"] .tray, body[data-phase="review"] .tray { display: none; }
-  .tray:has(.tray-empty) { display: none; }
-  .btn { min-height: 52px; }
-}
-
-@container card (max-width: 400px) {
-  .actions--over .btn { padding: 0 10px; gap: 4px; font-size: 18px; }
-  .actions--over .btn:not(:nth-child(3)) svg { display: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-body.is-drafting .board-lines text { fill: var(--action); }
+body.is-drafting .board-lines text { fill: var(--mark); }
+
+.scrub { width: 100%; height: 44px; margin: 0; accent-color: var(--action); cursor: pointer; }
+.rules dl div.is-focus { background: #FFF; border-radius: 12px; padding: 8px; margin: -8px; box-shadow: inset 0 0 0 2px var(--action); }
+.rules .keys { font-size: 15px; }
+
+/* 窄卡片放兩顆小按鈕時，把小按鈕移到按鈕列，標題不被擠斷 */
+@container seat (max-width: 380px) {
+  .card:has(.side-tag > :nth-child(2)) { grid-template-areas: "main main" "sub sub" "tray tray" "actions side"; }
+  .card:has(.side-tag > :nth-child(2)):has(.actions:empty) .side-tag { justify-self: start; }
+}
+.status-main { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
