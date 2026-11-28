@@ -267,7 +267,7 @@
     } else {
       var winName = XQ.SIDE_NAME[st.winner];
       var loseSide = XQ.other(st.winner), loseName = XQ.SIDE_NAME[loseSide];
-      titleEl.textContent = winName + '贏了！';
+      titleEl.textContent = winName + '獲勝';
       if (st.reason === 'resign') subEl.textContent = loseName + '認輸了';
       else if (st.reason === 'capture') subEl.textContent = '吃掉' + loseName + '的' + XQ.NAMES[loseSide].K;
       else if (st.reason === 'mate') subEl.textContent = '將死' + loseName;
