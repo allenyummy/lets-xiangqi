@@ -473,3 +473,7 @@ html, body { touch-action: manipulation; }
 .trail-badge.is-r { background: var(--red); }
 .trail-badge.is-b { background: var(--black); }
 .trail-badge.is-flipped { rotate: 180deg; }
+
+@container seat (max-width: 340px) {
+  .card:has(.actions--review) .status-main { font-size: 24px; }
+}

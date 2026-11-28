@@ -421,7 +421,7 @@
     ['r', 'b'].forEach(function (side) {
       var seat = document.querySelector('.seat--' + side);
       var html = cardHTML(side);
-      var dragging = document.activeElement && document.activeElement.classList.contains('scrub') && seat.contains(document.activeElement);
+      var dragging = (S.scrubSeat === seat) || (document.activeElement && document.activeElement.classList.contains('scrub') && seat.contains(document.activeElement));
       if (dragging && html !== lastCardHTML[side]) {
         // 正在拖曳復盤滑桿：只換文字，不要把滑桿換掉
         var tmp = document.createElement('div'); tmp.innerHTML = html;
@@ -709,6 +709,18 @@
     document.getElementById('sound-toggle').checked = S.sound;
     document.getElementById('sound-note').textContent = S.sound ? '開著，落子時會「叩」一聲' : '關著，安靜下棋';
   }
+
+  // 拖曳復盤滑桿時記住是哪個座位，重畫時不要把滑桿換掉
+  document.addEventListener('pointerdown', function (e) {
+    if (e.target.matches && e.target.matches('.scrub')) S.scrubSeat = e.target.closest('.seat');
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(function (t) {
+    document.addEventListener(t, function () {
+      if (!S.scrubSeat) return;
+      S.scrubSeat = null;
+      setTimeout(render, 0);
+    }, true);
+  });
 
   document.addEventListener('input', function (e) {
     if (!e.target.matches || !e.target.matches('.scrub')) return;
