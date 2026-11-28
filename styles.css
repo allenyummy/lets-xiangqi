@@ -615,9 +615,11 @@ html, body { touch-action: manipulation; }
    座位最少 124px；終局與復盤卡片把「設定／離開」縮成圖示放進按鈕列，才放得下。 */
 @media (max-height: 700px) { :root { --seat-min: 124px; } }
 @container seat (max-height: 176px) {
-  .card:has(.actions--over), .card:has(.actions--review) { grid-template-areas: "main main" "sub tray" "actions side"; }
+  .card.card:has(.actions--over), .card.card:has(.actions--review), .card.card:has(.actions .btn--danger) { grid-template-areas: "main main" "sub tray" "actions side"; }
+  .card:has(.actions .btn--danger) .side-tag .icon-btn span,
   .card:has(.actions--over) .side-tag .icon-btn span,
   .card:has(.actions--review) .side-tag .icon-btn span { display: none; }
+  .card:has(.actions .btn--danger) .side-tag :is(.icon-btn, .btn),
   .card:has(.actions--over) .side-tag :is(.icon-btn, .btn),
   .card:has(.actions--review) .side-tag :is(.icon-btn, .btn) { width: 48px; min-width: 48px; min-height: 48px; padding: 0; font-size: 0; justify-content: center; }
   .card:has(.actions--review) .side-tag .btn svg { width: 22px; height: 22px; }
@@ -626,6 +628,9 @@ html, body { touch-action: manipulation; }
   .actions--over .btn { padding: 0 10px; }
   .actions--over .btn svg { display: none; }
   /* 被將軍等警告：整行給警告，吃子列先收起來 */
-  .card:has(.status-sub.is-alert) { grid-template-areas: "main side" "sub sub" "actions actions"; }
+  .card.card:has(.status-sub.is-alert) { grid-template-areas: "main side" "sub sub"; }
+  .card.card:has(.status-sub.is-alert):has(.actions > *) { grid-template-areas: "main actions" "sub sub"; }
+  .card:has(.status-sub.is-alert):has(.actions > *) .side-tag { display: none; }
+  .card:has(.status-sub.is-alert) .actions { margin-top: 0; }
   .card:has(.status-sub.is-alert) .tray { display: none; }
 }
