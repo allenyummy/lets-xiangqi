@@ -75,3 +75,14 @@ test('由歷史重建與 boardAt', () => {
   assert.strictEqual(g.boardAt(0)[7][7].type, 'C');
   assert.strictEqual(g.boardAt(1)[7][4].type, 'C');
 });
+
+test('不合法走法的白話原因', () => {
+  const g = new XQ.Game();
+  g.board[8][1] = { side: 'r', type: 'P' };
+  assert.strictEqual(XQ.explain(g.board, 1, 9, 2, 7), '馬腳被擋住了，傌跳不過去');
+  assert.strictEqual(XQ.explain(g.board, 4, 6, 4, 7), '兵不能後退');
+  assert.strictEqual(XQ.explain(g.board, 4, 6, 5, 6), '兵過河以後才能橫著走');
+  assert.strictEqual(XQ.explain(g.board, 4, 9, 4, 5), '帥只能在九宮裡走');
+  assert.strictEqual(XQ.explain(g.board, 1, 7, 1, 2), '炮吃子時，中間要剛好隔一顆棋子');
+  assert.strictEqual(XQ.explain(g.board, 0, 9, 1, 8), '那裡是自己的棋子');
+});

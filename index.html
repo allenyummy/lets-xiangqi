@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#F5E1C8">
   <meta name="description" content="在同一台平板或手機上，和家人朋友面對面下象棋。">
-  <title>來下象棋</title>
+  <title>來下象棋 · lets-xiangqi</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -42,7 +42,7 @@
         <legend>兩個人怎麼坐</legend>
         <div class="segmented" role="radiogroup">
           <label><input type="radio" name="layout" value="face"><span><b>面對面</b>黑方的字轉向對面</span></label>
-          <label><input type="radio" name="layout" value="side"><span><b>坐同一邊</b>所有字都朝下方</span></label>
+          <label><input type="radio" name="layout" value="side"><span><b>坐同一邊</b>所有字都朝同一個方向</span></label>
         </div>
       </fieldset>
 
@@ -62,7 +62,8 @@
           <div><dt>炮／砲</dt><dd>直線走，格數不限；吃子時中間要剛好隔一顆棋子。</dd></div>
           <div><dt>兵／卒</dt><dd>一次一格往前；過河以後也可以往左右走，但不能後退。</dd></div>
         </dl>
-        <p>走完一步後，對方沒有任何一步能解除危機（或根本無棋可走），就輸了。</p>
+        <p>輪到你時，如果怎麼走都解不了將軍，或根本無棋可走，就輸了。</p>
+        <p>想先推敲之後的變化，可以按卡片上的「試走」：試走的棋不會算進棋局，按「回到棋局」就恢復原狀。</p>
       </details>
 
       <div class="field field--danger">
@@ -70,8 +71,8 @@
         <div class="confirm" id="restart-confirm" hidden>
           <p>目前這盤會被清掉，確定嗎？</p>
           <div class="confirm-actions">
-            <button class="btn btn--quiet" type="button" data-action="cancel-restart">先不要</button>
-            <button class="btn btn--primary" type="button" data-action="restart">確定，重新開始</button>
+            <button class="btn btn--primary" type="button" data-action="cancel-restart">先不要</button>
+            <button class="btn btn--danger" type="button" data-action="restart">清掉，重新開始</button>
           </div>
         </div>
       </div>

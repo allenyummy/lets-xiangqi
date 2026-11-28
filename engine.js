@@ -175,6 +175,51 @@
     return { ok: true };
   }
 
+  /* 不合法走法的白話原因，給長輩看的。 */
+  function explain(b, fx, fy, tx, ty) {
+    var p = b[fy][fx];
+    var dx = tx - fx, dy = ty - fy, adx = Math.abs(dx), ady = Math.abs(dy);
+    var name = NAMES[p.side][p.type];
+    var t = b[ty][tx];
+    if (t && t.side === p.side) return '那裡是自己的棋子';
+    function pathBlocked() {
+      var sx = Math.sign(dx), sy = Math.sign(dy), n = 0;
+      for (var x = fx + sx, y = fy + sy; x !== tx || y !== ty; x += sx, y += sy) if (b[y][x]) n++;
+      return n;
+    }
+    switch (p.type) {
+      case 'K':
+        if (!inPalace(p.side, tx, ty)) return name + '只能在九宮裡走';
+        return name + '一次只能直走一格';
+      case 'A':
+        if (!inPalace(p.side, tx, ty)) return name + '只能在九宮裡走';
+        return name + '一次只能斜走一格';
+      case 'B':
+        if (adx === 2 && ady === 2) {
+          if (!ownHalf(p.side, ty)) return name + '不能過河';
+          return '象眼被塞住了，' + name + '走不過去';
+        }
+        return name + '要走「田」字斜對角';
+      case 'N':
+        if ((adx === 1 && ady === 2) || (adx === 2 && ady === 1)) return '馬腳被擋住了，' + name + '跳不過去';
+        return name + '要走「日」字';
+      case 'R':
+        if (dx && dy) return name + '只能走直線';
+        return '中間有棋子擋住';
+      case 'C':
+        if (dx && dy) return name + '只能走直線';
+        var n = pathBlocked();
+        if (t) return n === 1 ? '這步不行' : name + '吃子時，中間要剛好隔一顆棋子';
+        return '中間有棋子擋住，' + name + '不吃子時不能跳';
+      case 'P':
+        var fwd = p.side === 'r' ? -1 : 1;
+        if (dy === -fwd) return name + '不能後退';
+        if (dy === 0 && ownHalf(p.side, fy)) return name + '過河以後才能橫著走';
+        return name + '一次只能走一格';
+    }
+    return '這步不能走';
+  }
+
   function hasAnyLegal(b, side) {
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
       var p = b[y][x];
@@ -280,7 +325,7 @@
   var api = {
     W: W, H: H, NAMES: NAMES, SIDE_NAME: SIDE_NAME,
     Game: Game, initialBoard: initialBoard, legalMovesFrom: legalMovesFrom,
-    checkMove: checkMove, inCheck: inCheck, notation: notation, other: other
+    checkMove: checkMove, inCheck: inCheck, notation: notation, other: other, explain: explain
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.XQ = api;

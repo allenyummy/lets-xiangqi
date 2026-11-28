@@ -7,9 +7,8 @@
 
 :root {
   --ground: #F5E1C8;
-  --ground-deep: #EFD3B4;
   --card: #FFFFFF;
-  --tint: #F7EADB;
+  --tint: #F4E4D1;
   --ink: #2B1F17;
   --ink-2: #6B5040;
   --line: #9A7556;
@@ -20,18 +19,16 @@
   --action: #B8470A;
   --action-press: #9C3B07;
   --mark: #7A4E2A;
+  --draft: #FFF3E2;
 
   --font-ui: "XQ Sans", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-display: "XQ Round", "XQ Sans", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-piece: "XQ Kai", "Kaiti TC", "BiauKai", "DFKai-SB", "STKaiti", serif;
 
   --gutter: 16px;
-  --seat-min: 196px;
-  --cell: min(calc((100vw - 2 * var(--gutter) - 8px) / 9), calc((100dvh - 2 * var(--seat-min) - 40px) / 10));
   --radius-card: 28px;
-  --radius-btn: 999px;
-  --spring: cubic-bezier(.34, 1.36, .5, 1);
   --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --press: cubic-bezier(.34, 1.36, .5, 1); /* 只用在按壓回饋 */
   --shadow-card: 0 10px 28px -8px rgba(110, 62, 24, .22), 0 2px 6px rgba(110, 62, 24, .08);
 }
 
@@ -49,57 +46,68 @@ body {
 ::selection { background: #F2C79E; color: var(--ink); }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--action); outline-offset: 3px; border-radius: 12px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sr-only { position: absolute; top: 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* ---------- 版面 ---------- */
+/* ---------- 版面：卡片取自己的高度，棋盤吃掉剩下的空間 ---------- */
 
 .table {
   height: 100dvh;
   display: grid;
-  grid-template-rows: minmax(var(--seat-min), 1fr) auto minmax(var(--seat-min), 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   padding: max(var(--gutter), env(safe-area-inset-top)) var(--gutter) max(var(--gutter), env(safe-area-inset-bottom));
   gap: 12px;
 }
-.seat { display: flex; min-height: 0; }
+.seat { display: flex; min-width: 0; }
 .seat--b { align-items: flex-start; }
 .seat--r { align-items: flex-end; }
-.board-wrap { display: grid; place-items: center; }
+.board-wrap { container-type: size; min-height: 0; min-width: 0; display: grid; place-items: center; position: relative; }
 
 @media (orientation: landscape) and (min-width: 820px) {
-  :root { --cell: min(calc((100dvh - 2 * var(--gutter)) / 10), calc((100vw - 2 * 300px - 4 * var(--gutter)) / 9)); }
   .table {
-    grid-template-rows: 1fr;
-    grid-template-columns: minmax(280px, 1fr) auto minmax(280px, 1fr);
-    gap: var(--gutter);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(320px, 1fr) minmax(0, 1.5fr) minmax(320px, 1fr);
+    gap: 24px;
   }
   .seat--b { order: 3; align-items: flex-start; }
   .seat--r { order: 1; align-items: flex-end; }
   .board-wrap { order: 2; }
+  .card { max-width: 400px; }
 }
 
 /* ---------- 玩家卡片 ---------- */
 
 .card {
+  position: relative;
+  isolation: isolate;
+  container: card / inline-size;
   width: 100%;
-  max-width: 460px;
+  max-width: 480px;
   margin-inline: auto;
   border-radius: var(--radius-card);
   padding: 14px 14px 14px 18px;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "status side" "tray tray" "actions actions";
+  align-items: center;
   gap: 8px 12px;
-  background: transparent;
   box-shadow: inset 0 0 0 2px var(--line-soft);
-  transform: scale(.97);
-  transition: background-color .38s var(--ease-out), box-shadow .38s var(--ease-out), transform .42s var(--spring);
+  transition: box-shadow .4s var(--ease-out);
 }
-.seat.is-active .card {
-  background: var(--card);
-  box-shadow: var(--shadow-card);
-  transform: scale(1);
+/* 招牌動作：輪到誰，白色就從棋盤那一側漫進誰的卡片 */
+.card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  border-radius: inherit; background: var(--card);
+  clip-path: inset(0 0 100% 0 round var(--radius-card));
+  transition: clip-path .5s var(--ease-out);
 }
+.seat.is-active .card { box-shadow: var(--shadow-card); }
+.seat.is-active .card::before { clip-path: inset(0 0 0 0 round var(--radius-card)); }
 body[data-layout="face"] .seat--b .card { rotate: 180deg; }
+
+/* 等待的一方：收成一列，把空間讓給棋盤 */
+.seat:not(.is-active) .card { grid-template-areas: "status actions side"; grid-template-columns: minmax(0, 1fr) auto auto; padding-block: 10px; }
+.seat:not(.is-active) .actions > .btn { flex: none; }
+.seat:not(.is-active) .tray { display: none; }
 
 .status { grid-area: status; min-width: 0; }
 .status-main {
@@ -108,89 +116,110 @@ body[data-layout="face"] .seat--b .card { rotate: 180deg; }
   letter-spacing: .02em;
   text-wrap: balance;
 }
-.status-sub { margin: 4px 0 0; color: var(--ink-2); font-size: 17px; min-height: 1.45em; }
+.status-sub { margin: 4px 0 0; color: var(--ink-2); font-size: 17px; line-height: 1.4; }
 .seat.is-active .status-main { color: var(--side-color); }
-.seat:not(.is-active) .status-main { color: var(--ink-2); font-size: 24px; }
+.seat:not(.is-active) .status-main { color: var(--ink-2); font-size: 22px; }
+.seat:not(.is-active) .status-sub { font-size: 15px; margin-top: 2px; }
 .seat--r { --side-color: var(--red); }
 .seat--b { --side-color: var(--black); }
 .status-sub.is-alert { color: var(--red); font-weight: 700; }
+.card.is-drafting .status-main { color: var(--mark); }
 
-.side-tag { grid-area: side; display: flex; align-items: flex-start; gap: 6px; }
+.side-tag { grid-area: side; align-self: start; display: flex; }
+.seat:not(.is-active) .side-tag { align-self: center; }
 
-.tray { grid-area: tray; display: flex; flex-wrap: wrap; gap: 3px; min-height: 28px; align-items: center; }
-.tray:empty::before { content: "還沒有吃到子"; color: var(--ink-2); font-size: 15px; opacity: .8; }
+.tray { grid-area: tray; display: flex; flex-wrap: nowrap; gap: 3px; min-height: 28px; align-items: center; overflow: hidden; }
+.tray-empty { color: var(--ink-2); font-size: 15px; }
 .tray .chip {
+  flex: none;
   width: 28px; height: 28px; border-radius: 50%;
   display: grid; place-items: center;
   background: var(--disc);
   box-shadow: inset 0 0 0 1.5px currentColor;
   font: 700 17px/1 var(--font-piece);
-  animation: chip-in .36s var(--spring) both;
+  animation: chip-in .36s var(--ease-out) both;
 }
 .tray .chip.is-r { color: var(--red); }
 .tray .chip.is-b { color: var(--black); }
+.tray .chip--more { width: auto; padding: 0 8px; border-radius: 14px; color: var(--ink-2); font: 700 15px/1 var(--font-ui); box-shadow: inset 0 0 0 1.5px var(--line-soft); }
 @keyframes chip-in { from { transform: scale(.4); opacity: 0; } }
 
 .actions { grid-area: actions; display: flex; gap: 8px; }
-.actions--over { display: grid; grid-template-columns: 1fr 1fr 56px; }
+.actions:empty { display: none; }
+.actions > .btn { flex: 1 1 0; }
+.actions--over { display: grid; grid-template-columns: 1fr 1fr; }
+.actions--over:has(> :nth-child(3)) { grid-template-columns: 1.3fr 1fr auto; }
+.actions--over > :nth-child(3) { padding: 0 14px; }
+.actions--review { display: grid; grid-template-columns: 48px 1fr 1fr 48px; gap: 6px; }
+.actions--review .btn { padding: 0 8px; gap: 4px; font-size: 18px; }
+.actions--review .btn svg { width: 20px; height: 20px; }
+.actions--review .btn--icon { width: 48px; }
 
 /* ---------- 按鈕 ---------- */
 
 .btn {
   min-height: 56px;
-  padding: 0 22px;
+  padding: 0 20px;
   border: 0;
-  border-radius: var(--radius-btn);
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   font: 700 19px/1 var(--font-ui);
   white-space: nowrap;
   cursor: pointer;
-  transition: transform .28s var(--spring), background-color .2s, color .2s;
+  transition: transform .28s var(--press), background-color .2s, color .2s;
   touch-action: manipulation;
 }
 .btn:active:not(:disabled) { transform: scale(.95); }
-.btn svg, .icon-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.btn svg, .icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .btn--primary { background: var(--action); color: #fff; }
 .btn--primary:active:not(:disabled) { background: var(--action-press); }
-.btn--quiet { background: var(--tint); color: var(--ink); }
-.seat:not(.is-active) .btn--quiet { background: rgba(255, 255, 255, .55); }
-.btn--grow { flex: 1 1 0; }
+.btn--quiet { background: var(--tint); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-soft); }
+.btn--danger { background: transparent; color: var(--red); box-shadow: inset 0 0 0 2px var(--red); }
+.btn--grow { flex: 1 1 auto; }
 .btn--wide { width: 100%; }
-.btn:disabled { cursor: default; background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 2px var(--line-soft); }
+.btn--small { min-height: 48px; padding: 0 14px; font-size: 17px; }
 .btn--icon { padding: 0; width: 56px; flex: none; }
+.btn:disabled { cursor: default; background: transparent; color: #A0887A; box-shadow: inset 0 0 0 1.5px var(--line-soft); }
+.seat:not(.is-active) .btn { min-height: 48px; padding: 0 14px; font-size: 17px; }
+.seat:not(.is-active) .btn--quiet { background: rgba(255, 255, 255, .6); }
 
 .icon-btn {
-  width: 48px; height: 48px; border: 0; border-radius: 50%;
-  display: grid; place-items: center; background: transparent; cursor: pointer;
-  color: var(--ink-2);
-  transition: background-color .2s, transform .28s var(--spring);
+  min-width: 48px; height: 48px; border: 0; border-radius: 999px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  background: transparent; cursor: pointer;
+  color: var(--ink-2); font: 700 16px/1 var(--font-ui);
+  box-shadow: inset 0 0 0 1.5px var(--line-soft);
+  transition: background-color .2s, transform .28s var(--press);
 }
-.icon-btn:active { transform: scale(.92); background: var(--tint); }
-.icon-btn .dots { fill: currentColor; stroke: none; }
+.icon-btn:active { transform: scale(.94); background: var(--tint); }
 
 /* ---------- 棋盤 ---------- */
 
 .board {
+  --pad: 6px;
+  --cell: min(calc((100cqw - 2 * var(--pad)) / 9), calc((100cqh - 2 * var(--pad)) / 10));
   position: relative;
-  width: calc(var(--cell) * 9 + 8px);
-  height: calc(var(--cell) * 10 + 8px);
-  padding: 4px;
-  border-radius: calc(var(--cell) * .55);
+  width: calc(var(--cell) * 9 + 2 * var(--pad));
+  height: calc(var(--cell) * 10 + 2 * var(--pad));
+  padding: var(--pad);
+  border-radius: calc(var(--cell) * .3);
   background: var(--card);
   box-shadow: 0 14px 36px -14px rgba(110, 62, 24, .28);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   cursor: pointer;
+  transition: background-color .3s, box-shadow .3s;
 }
-.board:focus-visible { outline-offset: 4px; border-radius: calc(var(--cell) * .55); }
-.board-lines { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); overflow: visible; }
-.board-lines .grid { stroke: var(--line); stroke-width: 1.4; fill: none; vector-effect: non-scaling-stroke; }
+.board:focus-visible { outline-offset: 4px; border-radius: calc(var(--cell) * .3); }
+body.is-drafting .board { background: var(--draft); box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--mark), 0 14px 36px -14px rgba(110, 62, 24, .28); }
+.board-lines { position: absolute; inset: var(--pad); width: calc(100% - 2 * var(--pad)); height: calc(100% - 2 * var(--pad)); overflow: visible; }
+.board-lines .grid, .board-lines .post { stroke: var(--line); stroke-width: 1.4; fill: none; vector-effect: non-scaling-stroke; }
 .board-lines .frame { stroke: var(--line); stroke-width: 2.4; fill: none; vector-effect: non-scaling-stroke; }
-.board-lines .post { stroke: var(--line); stroke-width: 1.4; fill: none; vector-effect: non-scaling-stroke; }
-.board-lines text { fill: var(--line); font-family: var(--font-piece); font-weight: 700; }
+.board-lines text { fill: var(--mark); transition: fill .3s; font-family: var(--font-piece); font-weight: 700; }
 
-.pieces, .marks { position: absolute; inset: 4px; pointer-events: none; }
+.pieces, .marks { position: absolute; inset: var(--pad); pointer-events: none; }
+
 
 .piece {
   position: absolute; left: 0; top: 0;
@@ -199,10 +228,11 @@ body[data-layout="face"] .seat--b .card { rotate: 180deg; }
   border-radius: 50%;
   display: grid; place-items: center;
   background: var(--disc);
-  font: 700 calc(var(--cell) * .58)/1 var(--font-piece);
-  box-shadow: inset 0 0 0 calc(var(--cell) * .06) currentColor, inset 0 0 0 calc(var(--cell) * .1) var(--disc), inset 0 0 0 calc(var(--cell) * .12) currentColor, 0 2px 3px rgba(80, 44, 16, .22);
+  font: 700 calc(var(--cell) * .6)/1 var(--font-piece);
+  --ring: inset 0 0 0 calc(var(--cell) * .06) currentColor, inset 0 0 0 calc(var(--cell) * .1) var(--disc), inset 0 0 0 calc(var(--cell) * .12) currentColor;
+  box-shadow: var(--ring), 0 2px 3px rgba(80, 44, 16, .22);
   transform: translate(calc((var(--x) + .5) * var(--cell)), calc((var(--y) + .5) * var(--cell)));
-  transition: transform .26s var(--ease-out), opacity .2s;
+  transition: transform .26s var(--ease-out), opacity .2s, box-shadow .2s;
 }
 .piece.is-r { color: var(--red); }
 .piece.is-b { color: var(--black); }
@@ -210,17 +240,15 @@ body[data-layout="face"] .seat--b .card { rotate: 180deg; }
 body[data-layout="face"] .piece.is-b .glyph { rotate: 180deg; }
 .piece.is-selected {
   transform: translate(calc((var(--x) + .5) * var(--cell)), calc((var(--y) + .5) * var(--cell))) scale(1.14);
-  box-shadow: inset 0 0 0 calc(var(--cell) * .06) currentColor, inset 0 0 0 calc(var(--cell) * .1) var(--disc), inset 0 0 0 calc(var(--cell) * .12) currentColor, 0 0 0 4px var(--action), 0 8px 14px rgba(80, 44, 16, .28);
+  box-shadow: var(--ring), 0 0 0 4px var(--mark), 0 8px 14px rgba(80, 44, 16, .28);
   z-index: 2;
 }
+.piece.is-in-check { box-shadow: var(--ring), 0 0 0 4px var(--red), 0 0 0 8px rgba(179, 38, 30, .18); }
 .piece.is-captured { opacity: 0; transform: translate(calc((var(--x) + .5) * var(--cell)), calc((var(--y) + .5) * var(--cell))) scale(.6); }
 .piece.is-nope { animation: nope .34s var(--ease-out); }
-@keyframes nope {
-  20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; }
-}
-.piece.is-in-check { box-shadow: inset 0 0 0 calc(var(--cell) * .06) currentColor, inset 0 0 0 calc(var(--cell) * .1) var(--disc), inset 0 0 0 calc(var(--cell) * .12) currentColor, 0 0 0 4px var(--red); }
+@keyframes nope { 20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
 
-/* 復盤時標出這一步：起點虛線圈、落點棕色圈 */
+/* 「這一步」：起點虛線圈、落點棕色圈 */
 .mark {
   position: absolute; left: 0; top: 0;
   width: calc(var(--cell) * .9); height: calc(var(--cell) * .9);
@@ -232,9 +260,8 @@ body[data-layout="face"] .piece.is-b .glyph { rotate: 180deg; }
 .mark--to { box-shadow: 0 0 0 4px var(--mark); z-index: 3; }
 
 .cursor {
-  position: absolute; left: 4px; top: 4px;
+  position: absolute; left: var(--pad); top: var(--pad);
   width: var(--cell); height: var(--cell);
-  margin: 0;
   border-radius: 14px;
   outline: 3px solid var(--action);
   outline-offset: -3px;
@@ -245,18 +272,9 @@ body[data-layout="face"] .piece.is-b .glyph { rotate: 180deg; }
 }
 .board:focus-visible .cursor { opacity: 1; }
 
-/* ---------- 結束與復盤 ---------- */
-
-body[data-phase="over"] .seat .card,
-body[data-phase="review"] .seat .card { background: var(--card); box-shadow: var(--shadow-card); transform: scale(1); }
 body[data-phase="review"] .board { cursor: default; }
-.seat.is-winner .status-main { color: var(--side-color); font-size: 34px; }
-
+.seat.is-winner .status-main { font-size: 34px; }
 .step-count { font-variant-numeric: tabular-nums; }
-.review-actions { display: grid; grid-template-columns: 48px 1fr 1fr 48px; gap: 6px; width: 100%; }
-.review-actions .btn { padding: 0 8px; gap: 4px; font-size: 18px; }
-.review-actions .btn svg { width: 20px; height: 20px; }
-.review-actions .btn--icon { width: 48px; }
 
 /* ---------- 設定面板 ---------- */
 
@@ -296,7 +314,6 @@ body[data-phase="review"] .board { cursor: default; }
   display: grid; gap: 2px; min-height: 72px; align-content: center;
   padding: 10px 14px; border-radius: 18px;
   background: var(--tint); color: var(--ink-2); font-size: 15px; line-height: 1.35;
-  box-shadow: inset 0 0 0 2px transparent;
   transition: box-shadow .2s, background-color .2s;
 }
 .segmented b { color: var(--ink); font-size: 18px; }
@@ -305,18 +322,18 @@ body[data-phase="review"] .board { cursor: default; }
 
 .switch {
   appearance: none; -webkit-appearance: none; margin: 0;
-  width: 64px; height: 38px; border-radius: 999px;
+  width: 68px; height: 44px; border-radius: 999px;
   background: var(--line-soft); position: relative; cursor: pointer;
   transition: background-color .2s;
 }
 .switch::after {
-  content: ""; position: absolute; top: 4px; left: 4px;
-  width: 30px; height: 30px; border-radius: 50%; background: #FFF;
+  content: ""; position: absolute; top: 5px; left: 5px;
+  width: 34px; height: 34px; border-radius: 50%; background: #FFF;
   box-shadow: 0 2px 4px rgba(80, 44, 16, .25);
-  transition: transform .32s var(--spring);
+  transition: transform .32s var(--press);
 }
 .switch:checked { background: var(--action); }
-.switch:checked::after { transform: translateX(26px); }
+.switch:checked::after { transform: translateX(24px); }
 
 .rules { border-radius: 18px; background: var(--tint); padding: 0 16px; }
 .rules summary { min-height: 56px; display: flex; align-items: center; font-weight: 700; cursor: pointer; list-style: none; }
@@ -331,15 +348,26 @@ body[data-phase="review"] .board { cursor: default; }
 
 .confirm { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: #FDEBDD; }
 .confirm p { margin: 0; font-weight: 700; }
-.confirm-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-@media (max-height: 700px) and (orientation: portrait) {
-  :root { --seat-min: 150px; }
+/* ---------- 矮螢幕：終局與復盤時把吃子列收起來 ---------- */
+
+@media (max-height: 760px) {
+  .card { padding: 10px 12px 10px 16px; gap: 6px 10px; }
   .status-main { font-size: 26px; }
-  .card { padding: 12px 12px 12px 16px; gap: 8px 10px; }
+  .status-sub { font-size: 16px; }
+  body[data-phase="over"] .tray, body[data-phase="review"] .tray { display: none; }
+  .tray:has(.tray-empty) { display: none; }
   .btn { min-height: 52px; }
+}
+
+@container card (max-width: 400px) {
+  .actions--over .btn { padding: 0 10px; gap: 4px; font-size: 18px; }
+  .actions--over .btn:not(:nth-child(3)) svg { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+body.is-drafting .board-lines text { fill: var(--action); }
