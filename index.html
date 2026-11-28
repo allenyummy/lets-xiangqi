@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-layout="face" data-phase="play">
+  <h1 class="sr-only">來下象棋</h1>
   <main class="table" id="table">
     <section class="seat seat--b" data-side="b" aria-label="黑方"></section>
 
@@ -28,6 +29,7 @@
         <svg class="trail-lines" id="trail-lines" viewBox="0 0 9 10" preserveAspectRatio="none" aria-hidden="true"></svg>
         <div class="pieces" id="pieces" aria-hidden="true"></div>
         <div class="trail" id="trail" aria-hidden="true"></div>
+        <div class="check-banner" id="check-banner" aria-hidden="true"><span>將軍</span></div>
         <div class="cursor" id="cursor" aria-hidden="true"></div>
       </div>
     </div>
@@ -62,7 +64,7 @@
       <details class="rules">
         <summary>棋子怎麼走</summary>
         <dl>
-          <div data-piece="K"><dt>帥／將</dt><dd>在九宮裡，一次走一格直線。兩個將帥不能在同一直線上直接相對。</dd></div>
+          <div data-piece="K"><dt>帥／將</dt><dd>在九宮裡，一次走一格直線；若與對方的將帥同一直線、中間沒有棋子，可以直接吃掉對方。</dd></div>
           <div data-piece="A"><dt>仕／士</dt><dd>在九宮裡，一次走一格斜線。</dd></div>
           <div data-piece="B"><dt>相／象</dt><dd>走「田」字斜對角，不能過河；田字中間有子擋住就不能走。</dd></div>
           <div data-piece="N"><dt>傌／馬</dt><dd>走「日」字；往外跳的那一邊緊貼著有子，就跳不過去。</dd></div>
@@ -70,11 +72,22 @@
           <div data-piece="C"><dt>炮／砲</dt><dd>直線走，格數不限；吃子時中間要剛好隔一顆棋子。</dd></div>
           <div data-piece="P"><dt>兵／卒</dt><dd>一次一格往前；過河以後也可以往左右走，但不能後退。</dd></div>
         </dl>
-        <p>輪到你時，如果怎麼走都解不了將軍，或根本無棋可走，就輸了。</p>
+        <p>把對方的帥／將吃掉、將死對方，或讓對方無棋可走，就贏了；被將軍時若沒注意到而沒解圍，對方下一步就能直接吃掉將帥。</p>
         <p>想先推敲之後的變化，可以按卡片上的「試走」：兩邊的棋都能動，試走的棋不會算進棋局，按「回到棋局」就恢復原狀。</p>
-        <p>悔棋要對方同意：剛下完的人按「悔棋」，對方按「同意」才會收回。</p>
+        <p>悔棋要對方同意：剛下完的人按「悔棋」，對方按「同意」才會收回。若不想繼續下，也可以在設定下方按「認輸」結束這盤並復盤。</p>
         <p class="keys">用鍵盤的話：方向鍵移動、Enter 拿起或放下、U 悔棋、T 試走、Esc 取消；復盤時 ← → 換步。</p>
       </details>
+
+      <div class="field field--danger" id="sheet-resign-wrap" hidden>
+        <button class="btn btn--quiet btn--wide" type="button" data-action="sheet-ask-resign" id="sheet-resign-btn">認輸</button>
+        <div class="confirm" id="sheet-resign-confirm" hidden>
+          <p id="sheet-resign-msg">確定要認輸嗎？認輸後這盤就結束，但還可以復盤。</p>
+          <div class="confirm-actions">
+            <button class="btn btn--primary" type="button" data-action="sheet-cancel-resign">繼續下</button>
+            <button class="btn btn--danger" type="button" data-action="sheet-resign">確定認輸</button>
+          </div>
+        </div>
+      </div>
 
       <div class="field field--danger">
         <button class="btn btn--quiet btn--wide" type="button" data-action="ask-restart">重新開一盤</button>

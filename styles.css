@@ -25,10 +25,9 @@
   --font-display: "XQ Round", "XQ Sans", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-piece: "XQ Kai", "Kaiti TC", "BiauKai", "DFKai-SB", "STKaiti", serif;
 
-  --gutter: 16px;
+  --gutter: 10px;
   --radius-card: 28px;
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --press: cubic-bezier(.34, 1.36, .5, 1); /* 只用在按壓回饋 */
   --shadow-card: 0 10px 28px -8px rgba(110, 62, 24, .22), 0 2px 6px rgba(110, 62, 24, .08);
 }
 
@@ -41,7 +40,7 @@ body {
   font: 500 18px/1.45 var(--font-ui);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
-  overflow: hidden;
+  overflow: hidden auto;
 }
 ::selection { background: #F2C79E; color: var(--ink); }
 button { font: inherit; color: inherit; }
@@ -53,9 +52,9 @@ button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
 :root {
-  --gap: 12px;
+  --gap: 10px;
   --seat-min: 140px;
-  --board-pad: 6px;
+  --board-pad: 8px;
   --cell: min(
     calc((100vw - 2 * var(--gutter) - 2 * var(--board-pad)) / 9),
     calc((100dvh - 2 * var(--gutter) - 2 * var(--gap) - 2 * var(--seat-min) - 2 * var(--board-pad)) / 10)
@@ -63,6 +62,7 @@ button { font: inherit; color: inherit; }
 }
 
 .table {
+  min-height: 100dvh;
   height: 100dvh;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -76,20 +76,23 @@ button { font: inherit; color: inherit; }
 
 @media (orientation: landscape) and (min-width: 820px) {
   :root {
-    --seat-w: clamp(300px, 26vw, 400px);
+    --gutter: 16px;
+    --board-pad: 10px;
+    --seat-w: clamp(220px, 22vw, 300px);
     --cell: min(
       calc((100dvh - 2 * var(--gutter) - 2 * var(--board-pad)) / 10),
-      calc((100vw - 2 * var(--gutter) - 2 * var(--seat-w) - 2 * 24px - 2 * var(--board-pad)) / 9)
+      calc((100vw - 2 * var(--gutter) - 2 * var(--seat-w) - 2 * 16px - 2 * var(--board-pad)) / 9)
     );
   }
   .table {
     grid-template-rows: minmax(0, 1fr);
     grid-template-columns: var(--seat-w) 1fr var(--seat-w);
-    gap: 24px;
+    gap: 16px;
   }
-  .seat--b { order: 3; }
-  .seat--r { order: 1; }
-  .board-wrap { order: 2; }
+  .seat--r .card::before { clip-path: inset(0 100% 0 0 round var(--radius-card)); }
+  body[data-layout="face"] .seat--b .card::before { clip-path: inset(0 100% 0 0 round var(--radius-card)); }
+  body[data-layout="side"] .seat--b .card::before { clip-path: inset(0 0 0 100% round var(--radius-card)); }
+  body[data-layout="side"] .seat--b { align-items: flex-end; }
 }
 
 /* ---------- 玩家卡片 ---------- */
@@ -122,6 +125,7 @@ button { font: inherit; color: inherit; }
 .seat.is-active .card { box-shadow: var(--shadow-card); }
 .seat.is-active .card::before { clip-path: inset(0 0 0 0 round var(--radius-card)); }
 body[data-layout="face"] .seat--b .card { rotate: 180deg; }
+body[data-layout="side"] .seat--b .card::before { clip-path: inset(100% 0 0 0 round var(--radius-card)); }
 
 .status-main {
   grid-area: main; margin: 0; min-width: 0;
@@ -132,6 +136,7 @@ body[data-layout="face"] .seat--b .card { rotate: 180deg; }
 .status-sub {
   grid-area: sub; margin: 0; min-width: 0;
   color: var(--ink-2); font-size: 17px; line-height: 1.4;
+  text-wrap: balance;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .seat.is-active .status-main { color: var(--side-color); }
@@ -150,7 +155,8 @@ body[data-phase="review"] .seat .status-main { color: var(--ink); }
 .side-tag { grid-area: side; display: flex; gap: 6px; }
 
 .tray { grid-area: tray; display: flex; flex-wrap: nowrap; gap: 3px; min-height: 28px; align-items: center; overflow: hidden; margin-top: 4px; }
-.tray-empty { color: var(--ink-2); font-size: 15px; }
+.tray:has(.tray-empty) { min-height: 0; margin-top: 0; }
+.tray-empty { display: none; }
 .tray .chip {
   flex: none;
   width: 28px; height: 28px; border-radius: 50%;
@@ -178,8 +184,6 @@ body[data-phase="review"] .seat .status-main { color: var(--ink); }
 
 /* 座位不夠高時，依序收起：吃子列 → 縮小字與間距 */
 @container seat (max-height: 270px) { .actions--review .scrub { display: none; } }
-@container seat (max-height: 214px) {
-}
 @container seat (max-height: 176px) {
   .card { padding: 10px 12px 10px 16px; gap: 2px 8px; }
   .status-main { font-size: 24px; }
@@ -203,7 +207,7 @@ body[data-phase="review"] .seat .status-main { color: var(--ink); }
   font: 700 19px/1 var(--font-ui);
   white-space: nowrap;
   cursor: pointer;
-  transition: transform .28s var(--press), background-color .2s, color .2s;
+  transition: transform .22s var(--ease-out), background-color .2s, color .2s;
   touch-action: manipulation;
 }
 .btn:active:not(:disabled) { transform: scale(.95); }
@@ -225,9 +229,10 @@ body[data-phase="review"] .seat .status-main { color: var(--ink); }
   background: transparent; cursor: pointer;
   color: var(--ink-2); font: 700 16px/1 var(--font-ui);
   box-shadow: inset 0 0 0 1.5px var(--line-soft);
-  transition: background-color .2s, transform .28s var(--press);
+  transition: background-color .2s, transform .22s var(--ease-out);
 }
 .icon-btn:active { transform: scale(.94); background: var(--tint); }
+.icon-btn .mute-ico { width: 17px; height: 17px; color: var(--mark); margin-left: 2px; }
 
 /* ---------- 棋盤 ---------- */
 
@@ -278,7 +283,50 @@ body[data-layout="face"] .piece.is-b .glyph { rotate: 180deg; }
   box-shadow: var(--ring), 0 0 0 4px var(--mark), 0 8px 14px rgba(80, 44, 16, .28);
   z-index: 2;
 }
-.piece.is-in-check { box-shadow: var(--ring), 0 0 0 4px var(--red), 0 0 0 8px rgba(179, 38, 30, .18); }
+.piece.is-in-check {
+  box-shadow: var(--ring), 0 0 0 4px var(--red), 0 0 0 8px rgba(179, 38, 30, .2);
+  animation: check-king .72s var(--ease-out);
+}
+.piece.is-selected.is-in-check {
+  box-shadow: var(--ring), 0 0 0 4px var(--mark), 0 0 0 8px var(--red), 0 8px 14px rgba(80, 44, 16, .28);
+}
+@keyframes check-king {
+  0% { box-shadow: var(--ring), 0 0 0 2px var(--red), 0 0 0 2px rgba(179, 38, 30, .45); }
+  45% { box-shadow: var(--ring), 0 0 0 6px var(--red), 0 0 0 16px rgba(179, 38, 30, 0); }
+  100% { box-shadow: var(--ring), 0 0 0 4px var(--red), 0 0 0 8px rgba(179, 38, 30, .2); }
+}
+
+.check-banner {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  pointer-events: none; z-index: 8;
+  opacity: 0;
+}
+.check-banner span {
+  padding: .34em .76em .34em .92em;
+  border-radius: 999px;
+  background: var(--red);
+  color: var(--disc);
+  font: 700 clamp(30px, calc(var(--cell) * .88), 54px)/1 var(--font-piece);
+  letter-spacing: .16em;
+  box-shadow: inset 0 0 0 3px var(--red), inset 0 0 0 5px rgba(255, 248, 240, .42), 0 18px 36px -10px rgba(179, 38, 30, .48);
+  transform: scale(.76);
+}
+body[data-layout="face"] .check-banner.is-for-b span { rotate: 180deg; }
+.check-banner.is-show { animation: check-fade 1.25s var(--ease-out) forwards; }
+.check-banner.is-show span { animation: check-scale 1.25s var(--ease-out) forwards; }
+@keyframes check-fade {
+  0% { opacity: 0; }
+  16% { opacity: 1; }
+  74% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes check-scale {
+  0% { transform: scale(.76); }
+  20% { transform: scale(1.04); }
+  32% { transform: scale(1); }
+  100% { transform: scale(1.05); }
+}
 .piece.is-captured { opacity: 0; transform: translate(calc((var(--x) + .5) * var(--cell)), calc((var(--y) + .5) * var(--cell))) scale(.6); }
 .piece.is-nope { animation: nope .34s var(--ease-out); }
 @keyframes nope { 20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
@@ -366,7 +414,7 @@ body[data-phase="review"] .board { cursor: default; }
   content: ""; position: absolute; top: 5px; left: 5px;
   width: 34px; height: 34px; border-radius: 50%; background: #FFF;
   box-shadow: 0 2px 4px rgba(80, 44, 16, .25);
-  transition: transform .32s var(--press);
+  transition: transform .26s var(--ease-out);
 }
 .switch:checked { background: var(--action); }
 .switch:checked::after { transform: translateX(24px); }
@@ -388,6 +436,8 @@ body[data-phase="review"] .board { cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .check-banner.is-show { animation: none !important; opacity: 1; }
+  .check-banner.is-show span { animation: none !important; transform: none; }
 }
 
 body.is-drafting .board-lines text { fill: var(--mark); }
@@ -399,7 +449,7 @@ body.is-drafting .board-lines text { fill: var(--mark); }
 .status-main { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- 座位的版面組合（後面的規則優先） ---------- */
-@media (max-height: 700px) { :root { --gutter: 10px; --gap: 8px; --seat-min: 138px; } }
+@media (max-height: 700px) { :root { --gutter: 8px; --gap: 6px; --seat-min: 112px; } }
 @media (orientation: portrait) and (min-width: 700px) { :root { --seat-min: 220px; } }
 
 /* 座位矮：吃子縮小，和副標放同一行 */
@@ -409,6 +459,25 @@ body.is-drafting .board-lines text { fill: var(--mark); }
   .tray .chip { width: 22px; height: 22px; font-size: 14px; box-shadow: inset 0 0 0 1.25px currentColor; }
   .tray .chip--more { width: auto; font-size: 13px; padding: 0 6px; }
   .tray-empty { display: none; }
+}
+/* 座位窄（橫式平板側邊欄）：標題獨占一行，按鈕改直排或兩列絕不溢出 */
+@container seat (max-width: 280px) {
+  .card {
+    padding: 16px;
+    gap: 6px 8px;
+    grid-template-areas: "main main" "sub sub" "tray tray" "actions actions" "side side";
+  }
+  .status-main { font-size: 26px; }
+  .side-tag { justify-self: start; margin-top: 6px; flex-wrap: wrap; }
+  .actions { flex-direction: column; }
+  .actions > .btn { width: 100%; padding: 0 14px; font-size: 18px; min-height: 50px; }
+  .actions--over, .actions--over:has(> :nth-child(3)) { grid-template-columns: 1fr; }
+  .actions--over > :nth-child(3) { padding: 0 14px; }
+  .actions--review { grid-template-columns: 1fr 1fr; }
+  .actions--review > .btn:is(:nth-child(2), :nth-child(3)) { order: 1; padding: 0 8px; font-size: 16px; }
+  .actions--review > .btn:is(:nth-child(2), :nth-child(3)) svg { display: none; }
+  .actions--review > .btn:is(:first-child, :nth-child(4)) { order: 2; width: 100%; padding: 0; }
+  .actions--review .scrub { order: 3; }
 }
 /* 座位窄、右上有兩顆小按鈕：小按鈕移到按鈕列旁 */
 @container seat (max-width: 380px) {

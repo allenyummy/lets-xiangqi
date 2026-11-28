@@ -67,6 +67,15 @@
           tx = x + dirs4[i][0]; ty = y + dirs4[i][1];
           if (inPalace(side, tx, ty)) add(tx, ty);
         }
+        // 飛將：若與對方將／帥同路且中間無子，可直接吃掉對方將／帥
+        var oppK = findKing(b, other(side));
+        if (oppK && oppK.x === x) {
+          var clear = true;
+          for (var cy = Math.min(y, oppK.y) + 1; cy < Math.max(y, oppK.y); cy++) {
+            if (b[cy][x]) { clear = false; break; }
+          }
+          if (clear) out.push({ x: oppK.x, y: oppK.y });
+        }
         break;
       case 'A':
         [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (d) {
@@ -168,12 +177,19 @@
     return nb;
   }
 
-  /* 某顆棋子的合法落點，以及被擋下的原因。 */
+  /* 某顆棋子的可走落點（依棋子走法規則，不限制守方送將／沒應將）。 */
   function legalMovesFrom(b, x, y) {
+    return pseudoMoves(b, x, y);
+  }
+
+  /* 某顆棋子能避免自身被將軍（或直接吃掉對方將／帥）的安全走法，用於判定將死／困斃。 */
+  function safeMovesFrom(b, x, y) {
     var p = b[y][x];
     if (!p) return [];
+    var opp = other(p.side);
     return pseudoMoves(b, x, y).filter(function (t) {
-      return !inCheck(applyToBoard(b, { fx: x, fy: y, tx: t.x, ty: t.y }), p.side);
+      var nb = applyToBoard(b, { fx: x, fy: y, tx: t.x, ty: t.y });
+      return !findKing(nb, opp) || !inCheck(nb, p.side);
     });
   }
 
@@ -182,9 +198,6 @@
     if (!p || p.side !== side) return { ok: false, reason: 'not-yours' };
     var pseudo = pseudoMoves(b, fx, fy).some(function (t) { return t.x === tx && t.y === ty; });
     if (!pseudo) return { ok: false, reason: 'rule' };
-    var nb = applyToBoard(b, { fx: fx, fy: fy, tx: tx, ty: ty });
-    if (kingsFacing(nb)) return { ok: false, reason: 'facing' };
-    if (inCheck(nb, side)) return { ok: false, reason: 'self-check' };
     return { ok: true };
   }
 
@@ -233,10 +246,10 @@
     return '這步不能走';
   }
 
-  function hasAnyLegal(b, side) {
+  function hasAnySafe(b, side) {
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
       var p = b[y][x];
-      if (p && p.side === side && legalMovesFrom(b, x, y).length) return true;
+      if (p && p.side === side && safeMovesFrom(b, x, y).length) return true;
     }
     return false;
   }
@@ -315,11 +328,13 @@
   };
 
   Game.prototype.status = function () {
+    if (!findKing(this.board, 'r')) return { over: true, winner: 'b', reason: 'capture' };
+    if (!findKing(this.board, 'b')) return { over: true, winner: 'r', reason: 'capture' };
     var side = this.turn;
-    if (!hasAnyLegal(this.board, side)) {
+    if (!hasAnySafe(this.board, side)) {
       return { over: true, winner: other(side), reason: inCheck(this.board, side) ? 'mate' : 'stalemate' };
     }
-    if (!hasAttackers(this.board, 'r') && !hasAttackers(this.board, 'b')) {
+    if (!inCheck(this.board, side) && !hasAttackers(this.board, 'r') && !hasAttackers(this.board, 'b')) {
       return { over: true, winner: null, reason: 'material' };
     }
     return { over: false, check: inCheck(this.board, side) };

@@ -7,7 +7,8 @@
 
   var ICON = {
     undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg>',
-    gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16"/><path d="M5 5h11l-2.5 4.5L16 14H5"/></svg>',
     mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
     first: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14"/><path d="M18 6l-7 6 7 6"/></svg>',
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -34,8 +35,16 @@
     cursor: { x: 4, y: 9 },
     undoAsk: null,        // { by: 'r'|'b', plies: 1|2 } 悔棋請求，等對方同意
     draft: null,          // { by, game, start } 試走中，不會算進棋局
-    confirmNew: null      // 終局按「再來一盤」後，等這一方確認
+    resigned: null,       // 'r' | 'b' | null 主動認輸的一方
+    confirmNew: null,     // 終局按「再來一盤」後，等這一方確認
+    confirmDraftEnd: null,// 結束已有步數的試走前，等這一方確認
+    sheetFrom: 'r'        // 哪一方打開設定面板
   };
+
+  function gameStatus() {
+    if (S.resigned) return { over: true, winner: XQ.other(S.resigned), reason: 'resign' };
+    return S.game.status();
+  }
 
   function load() {
     try {
@@ -47,6 +56,7 @@
       S.sound = d.sound !== false;
       S.phase = d.phase === 'review' ? 'review' : 'play';
       S.reviewAt = Math.min(d.reviewAt || 0, S.game.moves.length);
+      S.resigned = (d.resigned === 'r' || d.resigned === 'b') ? d.resigned : null;
       if (d.undoAsk && (d.undoAsk.by === 'r' || d.undoAsk.by === 'b')) S.undoAsk = { by: d.undoAsk.by, plies: d.undoAsk.plies === 2 ? 2 : 1 };
       if (d.draft && (d.draft.by === 'r' || d.draft.by === 'b')) {
         var dg = new XQ.Game(S.game.history());
@@ -54,8 +64,8 @@
         S.draft = { by: d.draft.by, game: dg, start: S.game.moves.length };
       }
     } catch (e) { /* 讀不到就開新的一盤 */ }
-    if (S.game.status().over && S.phase === 'play') S.phase = 'over';
-    if (S.phase === 'review' && !S.game.status().over) S.phase = 'play';
+    if (gameStatus().over && S.phase === 'play') S.phase = 'over';
+    if (S.phase === 'review' && !gameStatus().over) S.phase = 'play';
   }
 
   function save() {
@@ -63,6 +73,7 @@
       localStorage.setItem(STORE_KEY, JSON.stringify({
         history: S.game.history(), layout: S.layout, sound: S.sound,
         phase: S.phase, reviewAt: S.reviewAt, undoAsk: S.undoAsk,
+        resigned: S.resigned,
         draft: S.draft ? { by: S.draft.by, moves: S.draft.game.history().slice(S.draft.start) } : null
       }));
     } catch (e) { /* 私密模式等情況下無法儲存，不影響對局 */ }
@@ -124,14 +135,15 @@
       '<path class="grid" d="' + p.join('') + '"/>' +
       '<path class="post" d="' + posts.join('') + '"/>' +
       '<path class="frame" d="M.5 .5H8.5V9.5H.5Z"/>' +
-      '<text x="2.5" y="5" font-size=".52" text-anchor="middle" dominant-baseline="central" class="river river--b">楚　河</text>' +
-      '<text x="6.5" y="5" font-size=".52" text-anchor="middle" dominant-baseline="central" class="river">漢　界</text>';
+      '<text x="0" y="0" font-size="52" text-anchor="middle" dominant-baseline="central" class="river river--b">楚　河</text>' +
+      '<text x="0" y="0" font-size="52" text-anchor="middle" dominant-baseline="central" class="river">漢　界</text>';
     updateRiver();
   }
   function updateRiver() {
     var t = document.querySelectorAll('.river');
     if (!t.length) return;
-    t[0].setAttribute('transform', S.layout === 'face' ? 'rotate(180 2.5 5)' : '');
+    t[0].setAttribute('transform', S.layout === 'face' ? 'translate(2.5 5) rotate(180) scale(.01)' : 'translate(2.5 5) scale(.01)');
+    t[1].setAttribute('transform', 'translate(6.5 5) scale(.01)');
     t[0].textContent = S.draft ? '試走中' : '楚　河';
     t[1].textContent = S.draft ? '不算數' : '漢　界';
   }
@@ -195,16 +207,29 @@
       setTimeout(function () { el.remove(); }, 240);
     });
 
-    // 標出「這一步」：復盤時的當下這步、終局時的最後一步、試走時的最新一步
+    // 標出「這一步」：復盤時的當下這步、終局或對局中的最新一步、試走時的最新一步
     var marks = document.getElementById('marks');
     var m = null;
     if (S.phase === 'review' && S.reviewAt > 0) m = S.game.moves[S.reviewAt - 1];
-    else if (S.phase === 'over') m = S.game.moves[S.game.moves.length - 1];
+    else if (S.phase === 'over' && S.game.moves.length) m = S.game.moves[S.game.moves.length - 1];
     else if (S.draft && S.draft.game.moves.length > S.draft.start) m = S.draft.game.moves[S.draft.game.moves.length - 1];
+    else if (S.phase === 'play' && !S.draft && S.game.moves.length) m = S.game.moves[S.game.moves.length - 1];
     marks.innerHTML = m ?
       '<div class="mark mark--from" style="--x:' + m.fx + ';--y:' + m.fy + '"></div>' +
       '<div class="mark mark--to" style="--x:' + m.tx + ';--y:' + m.ty + '"></div>' : '';
     renderTrail();
+  }
+
+  var checkBannerTimer = null;
+  function flashCheck(checkedSide) {
+    var banner = document.getElementById('check-banner');
+    if (!banner) return;
+    clearTimeout(checkBannerTimer);
+    banner.classList.remove('is-show', 'is-for-b');
+    banner.classList.toggle('is-for-b', checkedSide === 'b');
+    void banner.offsetWidth;
+    banner.classList.add('is-show');
+    checkBannerTimer = setTimeout(function () { banner.classList.remove('is-show'); }, 1280);
   }
 
   /* 試走的痕跡：每一步一條箭頭、起點虛線圈、落點編號 */
@@ -272,12 +297,13 @@
       (opts.icon ? ICON[opts.icon] : '') + label + (opts.iconAfter ? ICON[opts.iconAfter] : '') + '</button>';
   }
 
-  /* 誰可以提出悔棋：剛下完的一方（收回自己那一步）；終局時由輸的一方提出，收回自己最後一步。 */
+  /* 誰可以提出悔棋：剛下完的一方（收回自己那一步）；終局時（非認輸）由輸的一方提出，收回自己最後一步。 */
   function undoPliesFor(side) {
     var mv = S.game.moves, n = mv.length;
     if (!n) return 0;
     if (S.phase === 'over') {
-      var st = S.game.status();
+      if (S.resigned) return 0;
+      var st = gameStatus();
       if (st.winner && st.winner !== side && n >= 2) return 2;
       if (!st.winner && mv[n - 1].piece.side === side) return 1;
       return 0;
@@ -302,8 +328,9 @@
     var opp = XQ.other(side), oppName = XQ.SIDE_NAME[opp];
     var main = '', sub = '', subAlert = false, actions = '', actionsCls = '', tag = '';
     var moves = S.game.moves;
+    var muteBadge = S.sound ? '' : ICON.mute.replace('<svg ', '<svg class="mute-ico" ');
     var settings = '<button class="icon-btn" type="button" data-action="open-sheet" data-from="' + side + '" aria-label="設定與走法說明' + (S.sound ? '' : '（目前靜音）') + '">' +
-      (S.sound ? ICON.gear : ICON.mute) + '<span>' + (S.sound ? '設定' : '靜音') + '</span></button>';
+      ICON.gear + '<span>設定</span>' + muteBadge + '</button>';
     var draftBtn = '<button class="icon-btn" type="button" data-action="draft-start" aria-label="試走：推敲之後的變化，不會算進棋局">' + ICON.draft + '<span>試走</span></button>';
     var trayMoves = moves, trayN = moves.length;
 
@@ -312,19 +339,29 @@
       trayMoves = dg.moves; trayN = dg.moves.length;
       tag = settings;
       if (S.draft.by === side) {
-        var dst = dg.status();
-        main = '試走中';
-        if (S.msg[side]) { sub = S.msg[side].text; subAlert = S.msg[side].alert; }
-        else if (dst.over) sub = '試到這裡：' + (dst.winner ? XQ.SIDE_NAME[dst.winner] + '會贏' : '和棋');
-        else if (S.sel) sub = '幫' + XQ.SIDE_NAME[dg.turn] + '試一步：點要放的位置';
-        else if (!k) sub = '兩邊都能動，隨意試，不會算進棋局';
-        else sub = '試了 ' + k + ' 步，換' + XQ.SIDE_NAME[dg.turn];
-        actions = btn('draft-back', '退一步', { icon: 'undo', disabled: !k }) +
-          btn('draft-end', '回到棋局', { cls: 'btn--primary' });
+        if (S.confirmDraftEnd === side) {
+          main = '回到實際棋局？';
+          sub = '剛才試的 ' + k + ' 步會清掉，不會算進棋局';
+          actions = btn('draft-end-cancel', '繼續試走', { cls: 'btn--primary' }) + btn('draft-end', '回到棋局', { cls: 'btn--danger' });
+        } else {
+          var dst = dg.status();
+          main = '試走中';
+          if (S.msg[side]) { sub = S.msg[side].text; subAlert = S.msg[side].alert; }
+          else if (dst.over) sub = '試到這裡：' + (dst.winner ? XQ.SIDE_NAME[dst.winner] + '會贏' : '和棋');
+          else if (S.sel) sub = '幫' + XQ.SIDE_NAME[dg.turn] + '試一步：點要放的位置';
+          else if (!k) sub = '兩邊都能動，隨意試，不會算進棋局';
+          else sub = '試了 ' + k + ' 步，換' + XQ.SIDE_NAME[dg.turn];
+          actions = btn('draft-back', '退一步', { icon: 'undo', disabled: !k }) +
+            btn(k >= 2 ? 'draft-end-ask' : 'draft-end', '回到棋局', { cls: 'btn--primary' });
+        }
+      } else if (S.confirmDraftEnd === side) {
+        main = '結束對方試走？';
+        sub = '剛才試的 ' + k + ' 步會清掉，回到實際棋局';
+        actions = btn('draft-end-cancel', '先不要', { cls: 'btn--primary' }) + btn('draft-end', '結束試走', { cls: 'btn--danger' });
       } else {
         main = XQ.SIDE_NAME[S.draft.by] + '在試走';
         sub = '棋局停在第 ' + S.draft.start + ' 步，試走不算數';
-        actions = btn('draft-end', '請他回到棋局');
+        actions = btn(k > 0 ? 'draft-end-ask' : 'draft-end', '結束試走');
       }
     } else if (S.undoAsk) {
       var ask = S.undoAsk;
@@ -345,24 +382,25 @@
       if (active) {
         main = '輪到' + name;
         var lm = moves[moves.length - 1];
-        var pick = S.sel ? '拿起「' + XQ.NAMES[side][S.game.board[S.sel.y][S.sel.x].type] + '」，點要放的位置' : '';
+        var selName = S.sel ? XQ.NAMES[side][S.game.board[S.sel.y][S.sel.x].type] : '';
+        var pick = selName ? '拿起「' + selName + '」，點要放的位置' : '';
         if (S.msg[side]) { sub = S.msg[side].text; subAlert = S.msg[side].alert; }
         else if (st.check) {
           var ck = XQ.checkers(S.game.board, side).map(function (c) { return XQ.NAMES[c.piece.side][c.piece.type]; });
-          sub = pick || ('被' + oppName + '的' + (ck.join('、') || '將') + '將軍了！先解圍');
+          sub = '被' + oppName + '的' + (ck.join('、') || '將') + '將軍了！' + (selName ? '拿起「' + selName + '」，先解圍' : '先解圍');
           subAlert = true;
         }
         else if (pick) sub = pick;
         else if (lm) sub = oppName + '剛走 ' + lm.text;
-        else sub = '紅方先走，點一顆紅色棋子';
+        else sub = '紅方先走，點一顆紅棋';
         if (S.msg[side] && S.msg[side].help) actions = btn('open-rules', '看走法', { icon: 'help' });
       } else {
         main = '等' + oppName + '走';
-        sub = S.msg[side] ? S.msg[side].text : (moves.length ? '' : '不會走？按「設定」看棋子怎麼走');
+        sub = S.msg[side] ? S.msg[side].text : (moves.length ? '' : '不會走？點「設定」看規則');
         if (undoPliesFor(side)) actions = btn('undo-ask', '悔棋', { icon: 'undo', aria: '悔棋：請' + oppName + '同意收回 ' + undoText(1) });
       }
     } else if (S.phase === 'over') {
-      var r = S.game.status();
+      var r = gameStatus();
       var last = moves[moves.length - 1];
       tag = settings;
       if (S.confirmNew === side) {
@@ -373,14 +411,18 @@
         if (!r.winner) { main = '和棋'; sub = '雙方都沒有能過河攻擊的子了'; }
         else if (r.winner === side) {
           main = name + '贏了！';
-          sub = r.reason === 'mate' ? '用 ' + last.text + ' 將死' + oppName : oppName + '已經無棋可走';
+          if (r.reason === 'resign') sub = oppName + '認輸了';
+          else if (r.reason === 'capture') sub = '用 ' + last.text + ' 吃掉' + oppName + '的' + XQ.NAMES[opp].K;
+          else sub = r.reason === 'mate' ? '用 ' + last.text + ' 將死' + oppName : oppName + '已經無棋可走';
         } else {
-          main = name + '輸了';
-          sub = r.reason === 'mate' ? '被 ' + last.text + ' 將死' : '沒有棋可以走了';
+          main = r.reason === 'resign' ? name + '認輸了' : name + '輸了';
+          if (r.reason === 'resign') sub = oppName + '獲勝';
+          else if (r.reason === 'capture') sub = XQ.NAMES[side].K + '被 ' + last.text + ' 吃掉了';
+          else sub = r.reason === 'mate' ? '被 ' + last.text + ' 將死' : '沒有棋可以走了';
         }
         actionsCls = ' actions--over';
-        actions = btn('start-review', '復盤', { cls: 'btn--primary', icon: 'review' }) +
-          btn('new-ask', '再來一盤', { icon: 'again' });
+        actions = (moves.length ? btn('start-review', '復盤', { cls: 'btn--primary', icon: 'review' }) : '') +
+          btn('new-ask', '再來一盤', { cls: moves.length ? 'btn--quiet' : 'btn--primary', icon: 'again' });
         if (undoPliesFor(side)) actions += btn('undo-ask', '悔棋', { icon: 'undo', aria: '悔棋：請' + oppName + '同意收回 ' + undoText(undoPliesFor(side)) });
       }
     } else {
@@ -406,13 +448,13 @@
     }).join('') + (caps.length > shown.length ? '<span class="chip chip--more">+' + (caps.length - shown.length) + '</span>' : '');
     var trayLabel = caps.length ? name + '吃掉了' + caps.map(function (p) { return XQ.NAMES[p.side][p.type]; }).join('、') : name + '還沒有吃到子';
 
-    var neutral = !!(S.undoAsk || S.confirmNew === side || (S.draft && S.draft.by !== side));
+    var neutral = !!(S.undoAsk || S.confirmNew === side || S.confirmDraftEnd === side || (S.draft && S.draft.by !== side));
     return '<div class="card' + (S.draft && S.draft.by === side ? ' is-drafting' : '') + (neutral ? ' is-neutral' : '') + '">' +
       '<p class="status-main">' + main + '</p>' +
       '<div class="side-tag">' + tag + '</div>' +
       '<p class="status-sub' + (subAlert ? ' is-alert' : '') + '">' + (sub || '') + '</p>' +
       '<div class="tray" role="img" aria-label="' + trayLabel + '">' + (tray || '<span class="tray-empty">還沒有吃到子</span>') + '</div>' +
-      '<div class="actions' + actionsCls + '">' + actions + '</div>' +
+      '<div class="actions' + actionsCls + '"' + (actionsCls === ' actions--review' ? ' role="group" aria-label="' + name + '復盤控制"' : '') + '>' + actions + '</div>' +
       '</div>';
   }
 
@@ -426,7 +468,7 @@
         // 正在拖曳復盤滑桿：只換文字，不要把滑桿換掉
         var tmp = document.createElement('div'); tmp.innerHTML = html;
         ['.status-main', '.status-sub', '.tray'].forEach(function (q) { seat.querySelector(q).innerHTML = tmp.querySelector(q).innerHTML; });
-        ['review-prev', 'review-next'].forEach(function (a) {
+        ['review-first', 'review-prev', 'review-next', 'review-last'].forEach(function (a) {
           seat.querySelector('[data-action="' + a + '"]').disabled = tmp.querySelector('[data-action="' + a + '"]').disabled;
         });
         lastCardHTML[side] = '';
@@ -440,7 +482,7 @@
           if (again) again.focus();
         }
       }
-      var st = S.phase === 'over' ? S.game.status() : null;
+      var st = S.phase === 'over' ? gameStatus() : null;
       var active;
       if (S.draft) active = S.draft.by === side;
       else if (S.undoAsk) active = S.undoAsk.by !== side;
@@ -458,6 +500,17 @@
     updateRiver();
     renderPieces();
     renderSeats();
+    var boardEl = document.getElementById('board');
+    if (S.phase === 'play') {
+      boardEl.setAttribute('tabindex', '0');
+      boardEl.setAttribute('aria-label', '象棋棋盤。用方向鍵移動游標，按 Enter 拿起或放下棋子。');
+    } else if (S.phase === 'review') {
+      boardEl.setAttribute('tabindex', '-1');
+      boardEl.setAttribute('aria-label', '象棋棋盤（復盤中）。用左右方向鍵或卡片按鈕切換步數。');
+    } else {
+      boardEl.setAttribute('tabindex', '-1');
+      boardEl.setAttribute('aria-label', '象棋棋盤（對局已結束）。');
+    }
     var c = document.getElementById('cursor');
     c.style.setProperty('--x', S.cursor.x);
     c.style.setProperty('--y', S.cursor.y);
@@ -472,13 +525,6 @@
   /* ---------- 下棋與試走 ---------- */
 
   function reasonText(g, res, fx, fy, tx, ty) {
-    if (res.reason === 'self-check') {
-      var side = g.board[fy][fx].side;
-      var ck = XQ.checkers(XQ.applyMove(g.board, { fx: fx, fy: fy, tx: tx, ty: ty }), side)
-        .map(function (c) { return '「' + XQ.NAMES[c.piece.side][c.piece.type] + '」'; });
-      return '這樣走會被對方的' + (ck.join('、') || '棋子') + '將軍，換一步';
-    }
-    if (res.reason === 'facing') return '帥和將不能面對面';
     return XQ.explain(g.board, fx, fy, tx, ty);
   }
 
@@ -518,8 +564,9 @@
     }
     S.sel = null;
     say(null);
-    knock(res.move.captured ? 1.4 : 1);
     var st = g.status();
+    knock(st.check || res.move.captured ? 1.45 : 1);
+    if (!st.over && st.check) flashCheck(g.turn);
     var text = (S.draft ? '試走，' : '') + XQ.SIDE_NAME[side] + '：' + res.move.text + '。';
     if (st.over) {
       if (!S.draft) S.phase = 'over';
@@ -535,16 +582,31 @@
   function applyUndo(plies) {
     var undone = [];
     for (var i = 0; i < plies; i++) { var mv = S.game.undo(); if (mv) undone.unshift(mv.text); }
-    S.sel = null; S.phase = 'play'; S.undoAsk = null;
+    S.sel = null; S.phase = 'play'; S.undoAsk = null; S.resigned = null;
     say(S.game.turn, '收回了：' + undone.join('、'));
     announce('悔棋，收回' + undone.join('、') + '。輪到' + XQ.SIDE_NAME[S.game.turn]);
     save();
     render();
   }
 
+  function applyResign(side) {
+    S.resigned = side;
+    S.sel = null;
+    S.undoAsk = null;
+    S.draft = null;
+    S.confirmDraftEnd = null;
+    S.phase = 'over';
+    say(null);
+    announce(XQ.SIDE_NAME[side] + '認輸，' + XQ.SIDE_NAME[XQ.other(side)] + '贏了。');
+    save();
+    render();
+  }
+
   function newGame() {
     S.game = new XQ.Game();
-    S.sel = null; S.phase = 'play'; S.reviewAt = 0; S.undoAsk = null; S.draft = null; S.confirmNew = null;
+    S.sel = null; S.phase = 'play'; S.reviewAt = 0; S.undoAsk = null; S.draft = null;
+    S.resigned = null; S.confirmNew = null; S.confirmDraftEnd = null;
+    S.cursor = { x: 4, y: 9 };
     say(null);
     announce('新的一盤，紅方先走');
     save();
@@ -607,9 +669,10 @@
     if (key === 'escape') {
       if (S.undoAsk) { actions['undo-cancel'](); return; }
       if (S.confirmNew) { actions['new-cancel'](); return; }
+      if (S.confirmDraftEnd) { actions['draft-end-cancel'](); return; }
       if (S.draft && !S.sel) { actions['draft-end'](); return; }
     }
-    if (S.phase === 'play' && !S.undoAsk && !S.draft && key === 'u') {
+    if ((S.phase === 'play' || S.phase === 'over') && !S.undoAsk && !S.draft && key === 'u') {
       var who = ['r', 'b'].filter(function (s) { return undoPliesFor(s); })[0];
       if (who) { S.undoAsk = { by: who, plies: undoPliesFor(who) }; announce(XQ.SIDE_NAME[who] + '想悔棋'); save(); render(); }
       return;
@@ -627,7 +690,8 @@
 
   var sheet = document.getElementById('sheet');
   function openSheet(from, rules) {
-    var flip = S.layout === 'face' && from === 'b';
+    S.sheetFrom = from === 'b' ? 'b' : 'r';
+    var flip = S.layout === 'face' && S.sheetFrom === 'b';
     sheet.classList.toggle('is-flipped', flip);
     syncSheet();
     resetConfirm();
@@ -658,7 +722,7 @@
     'draft-start': function (b) {
       var side = b ? b.closest('.seat').getAttribute('data-side') : S.game.turn;
       S.draft = { by: side, game: new XQ.Game(S.game.history()), start: S.game.moves.length };
-      S.sel = null; say(null);
+      S.sel = null; S.confirmDraftEnd = null; say(null);
       announce(XQ.SIDE_NAME[side] + '開始試走，試走不會算進棋局');
       save(); render();
     },
@@ -666,7 +730,13 @@
       if (S.draft.game.moves.length > S.draft.start) S.draft.game.undo();
       S.sel = null; say(null); save(); render();
     },
-    'draft-end': function () { S.draft = null; S.sel = null; say(null); announce('回到實際棋局'); save(); render(); },
+    'draft-end-ask': function (b) {
+      S.confirmDraftEnd = b.closest('.seat').getAttribute('data-side');
+      announce('確定要結束對方的試走嗎？');
+      render();
+    },
+    'draft-end-cancel': function () { S.confirmDraftEnd = null; render(); },
+    'draft-end': function () { S.draft = null; S.confirmDraftEnd = null; S.sel = null; say(null); announce('回到實際棋局'); save(); render(); },
     'new-ask': function (b) { S.confirmNew = b.closest('.seat').getAttribute('data-side'); announce('確定要清掉這盤，再來一盤嗎？'); render(); },
     'new-cancel': function () { S.confirmNew = null; render(); },
     'new-game': newGame,
@@ -683,6 +753,13 @@
       openSheet(side, sel ? sel.type : 'all');
     },
     'close-sheet': function () { sheet.close(); },
+    'sheet-ask-resign': function () {
+      document.getElementById('sheet-resign-confirm').hidden = false;
+      document.getElementById('sheet-resign-btn').hidden = true;
+      document.querySelector('[data-action="sheet-cancel-resign"]').focus();
+    },
+    'sheet-cancel-resign': function () { resetConfirm(); document.getElementById('sheet-resign-btn').focus(); },
+    'sheet-resign': function () { resetConfirm(); sheet.close(); applyResign(S.sheetFrom); },
     'ask-restart': function () {
       document.getElementById('restart-confirm').hidden = false;
       document.querySelector('[data-action="ask-restart"]').hidden = true;
@@ -702,13 +779,28 @@
   function resetConfirm() {
     document.getElementById('restart-confirm').hidden = true;
     document.querySelector('[data-action="ask-restart"]').hidden = false;
+    document.getElementById('sheet-resign-confirm').hidden = true;
+    document.getElementById('sheet-resign-btn').hidden = false;
   }
 
   function syncSheet() {
     document.querySelectorAll('input[name="layout"]').forEach(function (r) { r.checked = r.value === S.layout; });
     document.getElementById('sound-toggle').checked = S.sound;
     document.getElementById('sound-note').textContent = S.sound ? '開著，落子時會「叩」一聲' : '關著，安靜下棋';
+    var canResign = S.phase === 'play' && !S.draft && S.game.moves.length > 0;
+    document.getElementById('sheet-resign-wrap').hidden = !canResign;
+    if (canResign) {
+      var who = XQ.SIDE_NAME[S.sheetFrom];
+      document.getElementById('sheet-resign-btn').textContent = who + '認輸';
+      document.getElementById('sheet-resign-msg').textContent = who + '確定要認輸嗎？認輸後這盤就結束，但還可以復盤。';
+    }
   }
+
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { lastCardHTML = { r: '', b: '' }; renderSeats(); }, 120);
+  });
 
   // 拖曳復盤滑桿時記住是哪個座位，重畫時不要把滑桿換掉
   document.addEventListener('pointerdown', function (e) {
@@ -729,7 +821,11 @@
   });
 
   sheet.addEventListener('change', function (e) {
-    if (e.target.name === 'layout') { S.layout = e.target.value; save(); render(); }
+    if (e.target.name === 'layout') {
+      S.layout = e.target.value;
+      sheet.classList.toggle('is-flipped', S.layout === 'face' && S.sheetFrom === 'b');
+      save(); render();
+    }
     if (e.target.id === 'sound-toggle') { S.sound = e.target.checked; save(); syncSheet(); render(); if (S.sound) knock(1); }
   });
   sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.close(); });

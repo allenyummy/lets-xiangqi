@@ -31,15 +31,41 @@ test('蹩馬腿與塞象眼', () => {
   assert.strictEqual(XQ.legalMovesFrom(g.board, 1, 9).length, 0);
 });
 
-test('不能走成王見王、不能送將', () => {
+test('允許守方送將／王見王，對手可直接吃掉將帥獲勝', () => {
   const g = new XQ.Game();
   const b = g.board;
   for (let y = 0; y < 10; y++) for (let x = 0; x < 9; x++) b[y][x] = null;
   b[0][4] = { side: 'b', type: 'K' };
   b[9][3] = { side: 'r', type: 'K' };
-  assert.strictEqual(XQ.checkMove(b, 'r', 3, 9, 4, 9).reason, 'facing');
-  b[5][3] = { side: 'b', type: 'R' };
-  assert.ok(XQ.inCheck(b, 'r'));
+  // 紅方主動走成王見王，不攔阻
+  assert.strictEqual(g.play(3, 9, 4, 9).ok, true);
+  assert.strictEqual(g.status().over, false);
+  // 黑方「將」可直接飛將吃掉紅「帥」獲勝
+  assert.strictEqual(g.play(4, 0, 4, 9).ok, true);
+  const s = g.status();
+  assert.strictEqual(s.over, true);
+  assert.strictEqual(s.winner, 'b');
+  assert.strictEqual(s.reason, 'capture');
+});
+
+test('被將軍時若守方未解圍，對手下一步可直接吃將獲勝', () => {
+  const g = new XQ.Game();
+  const b = g.board;
+  for (let y = 0; y < 10; y++) for (let x = 0; x < 9; x++) b[y][x] = null;
+  b[0][4] = { side: 'b', type: 'K' };
+  b[9][4] = { side: 'r', type: 'K' };
+  b[5][4] = { side: 'b', type: 'R' };
+  b[6][0] = { side: 'r', type: 'P' };
+  g.turn = 'r';
+  assert.strictEqual(g.status().check, true);
+  // 紅方沒注意到被將軍，推了一步兵（不攔阻）
+  assert.strictEqual(g.play(0, 6, 0, 5).ok, true);
+  // 黑車直接吃掉紅帥
+  assert.strictEqual(g.play(4, 5, 4, 9).ok, true);
+  const s = g.status();
+  assert.strictEqual(s.over, true);
+  assert.strictEqual(s.winner, 'b');
+  assert.strictEqual(s.reason, 'capture');
 });
 
 test('悔棋還原盤面與被吃的子', () => {
