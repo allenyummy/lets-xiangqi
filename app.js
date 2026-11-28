@@ -110,6 +110,22 @@
     og.gain.setValueAtTime(.35 * strength, t); og.gain.exponentialRampToValueAtTime(.001, t + .1);
     o.connect(og).connect(a.destination); o.start(t); o.stop(t + .12);
   }
+  function winChime() {
+    if (!S.sound) return;
+    var a = ctx(); if (!a) return;
+    var t = a.currentTime;
+    [523.25, 659.25, 783.99].forEach(function (freq, idx) {
+      var o = a.createOscillator(), g = a.createGain();
+      var start = t + idx * .11;
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, start);
+      g.gain.setValueAtTime(.001, start);
+      g.gain.linearRampToValueAtTime(.16, start + .02);
+      g.gain.exponentialRampToValueAtTime(.001, start + .42);
+      o.connect(g).connect(a.destination);
+      o.start(start); o.stop(start + .45);
+    });
+  }
 
   /* ---------- 棋盤線 ---------- */
 
@@ -229,7 +245,39 @@
     banner.classList.toggle('is-for-b', checkedSide === 'b');
     void banner.offsetWidth;
     banner.classList.add('is-show');
-    checkBannerTimer = setTimeout(function () { banner.classList.remove('is-show'); }, 1280);
+    checkBannerTimer = setTimeout(function () { banner.classList.remove('is-show'); }, 1500);
+  }
+
+  var winBannerTimer = null;
+  function clearWinBanner() {
+    clearTimeout(winBannerTimer);
+    var banner = document.getElementById('win-banner');
+    if (banner) banner.classList.remove('is-show', 'is-r', 'is-b', 'is-draw', 'is-for-b');
+  }
+  function flashWin(st) {
+    var banner = document.getElementById('win-banner');
+    if (!banner) return;
+    clearWinBanner();
+    var titleEl = document.getElementById('win-title');
+    var subEl = document.getElementById('win-sub');
+    if (!st.winner) {
+      titleEl.textContent = '雙方和棋';
+      subEl.textContent = '無子可攻';
+      banner.classList.add('is-draw');
+    } else {
+      var winName = XQ.SIDE_NAME[st.winner];
+      var loseSide = XQ.other(st.winner), loseName = XQ.SIDE_NAME[loseSide];
+      titleEl.textContent = winName + '贏了！';
+      if (st.reason === 'resign') subEl.textContent = loseName + '認輸了';
+      else if (st.reason === 'capture') subEl.textContent = '吃掉' + loseName + '的' + XQ.NAMES[loseSide].K;
+      else if (st.reason === 'mate') subEl.textContent = '將死' + loseName;
+      else subEl.textContent = loseName + '無棋可走';
+      banner.classList.add('is-' + st.winner);
+      banner.classList.toggle('is-for-b', st.winner === 'b');
+    }
+    void banner.offsetWidth;
+    banner.classList.add('is-show');
+    winBannerTimer = setTimeout(clearWinBanner, 2400);
   }
 
   /* 試走的痕跡：每一步一條箭頭、起點虛線圈、落點編號 */
@@ -569,7 +617,11 @@
     if (!st.over && st.check) flashCheck(g.turn);
     var text = (S.draft ? '試走，' : '') + XQ.SIDE_NAME[side] + '：' + res.move.text + '。';
     if (st.over) {
-      if (!S.draft) S.phase = 'over';
+      if (!S.draft) {
+        S.phase = 'over';
+        flashWin(st);
+        if (st.winner) winChime();
+      }
       text += st.winner ? XQ.SIDE_NAME[st.winner] + '贏了。' : '和棋。';
     } else {
       text += (st.check ? '將軍！' : '') + '輪到' + XQ.SIDE_NAME[g.turn] + '。';
@@ -583,6 +635,7 @@
     var undone = [];
     for (var i = 0; i < plies; i++) { var mv = S.game.undo(); if (mv) undone.unshift(mv.text); }
     S.sel = null; S.phase = 'play'; S.undoAsk = null; S.resigned = null;
+    clearWinBanner();
     say(S.game.turn, '收回了：' + undone.join('、'));
     announce('悔棋，收回' + undone.join('、') + '。輪到' + XQ.SIDE_NAME[S.game.turn]);
     save();
@@ -597,6 +650,8 @@
     S.confirmDraftEnd = null;
     S.phase = 'over';
     say(null);
+    flashWin({ over: true, winner: XQ.other(side), reason: 'resign' });
+    winChime();
     announce(XQ.SIDE_NAME[side] + '認輸，' + XQ.SIDE_NAME[XQ.other(side)] + '贏了。');
     save();
     render();
@@ -607,6 +662,7 @@
     S.sel = null; S.phase = 'play'; S.reviewAt = 0; S.undoAsk = null; S.draft = null;
     S.resigned = null; S.confirmNew = null; S.confirmDraftEnd = null;
     S.cursor = { x: 4, y: 9 };
+    clearWinBanner();
     say(null);
     announce('新的一盤，紅方先走');
     save();
@@ -740,7 +796,7 @@
     'new-ask': function (b) { S.confirmNew = b.closest('.seat').getAttribute('data-side'); announce('確定要清掉這盤，再來一盤嗎？'); render(); },
     'new-cancel': function () { S.confirmNew = null; render(); },
     'new-game': newGame,
-    'start-review': function () { S.phase = 'review'; S.reviewAt = 0; announce('復盤開始，共 ' + S.game.moves.length + ' 步'); save(); render(); },
+    'start-review': function () { clearWinBanner(); S.phase = 'review'; S.reviewAt = 0; announce('復盤開始，共 ' + S.game.moves.length + ' 步'); save(); render(); },
     'end-review': function () { S.phase = 'over'; announce('離開復盤'); save(); render(); },
     'review-first': function () { setReview(0); },
     'review-last': function () { setReview(S.game.moves.length); },
