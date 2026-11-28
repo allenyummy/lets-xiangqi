@@ -260,8 +260,9 @@
 
   function trayMax(side) {
     var seat = document.querySelector('.seat--' + side);
-    var w = seat ? seat.clientWidth - 40 : 300;
-    return Math.max(4, Math.min(15, Math.floor(w / 31)));
+    if (!seat) return 7;
+    if (seat.clientHeight <= 214) return Math.max(3, Math.min(8, Math.floor((seat.clientWidth - 40) * 0.42 / 25)));
+    return Math.max(4, Math.min(15, Math.floor((seat.clientWidth - 40) / 31)));
   }
 
   function cardHTML(side) {
@@ -325,7 +326,7 @@
         if (S.msg[side] && S.msg[side].help) actions = btn('open-rules', '看走法', { icon: 'help' });
       } else {
         main = '等' + oppName + '走';
-        sub = S.msg[side] ? S.msg[side].text : (moves.length ? '' : '紅方先走');
+        sub = S.msg[side] ? S.msg[side].text : (moves.length ? '' : '不會走？按「設定」看棋子怎麼走');
         if (undoPliesFor(side)) actions = btn('undo-ask', '悔棋', { icon: 'undo', aria: '悔棋：請' + oppName + '同意收回 ' + undoText(1) });
       }
     } else if (S.phase === 'over') {
@@ -335,7 +336,7 @@
       if (S.confirmNew === side) {
         main = '再來一盤？';
         sub = '這盤會清掉，也不能復盤了';
-        actions = btn('new-cancel', '先不要', { cls: 'btn--primary' }) + btn('new-game', '清掉，再來一盤', { cls: 'btn--danger' });
+        actions = btn('new-cancel', '先不要', { cls: 'btn--primary' }) + btn('new-game', '清掉重來', { cls: 'btn--danger' });
       } else {
         if (!r.winner) { main = '和棋'; sub = '雙方都沒有能過河攻擊的子了'; }
         else if (r.winner === side) {
@@ -357,8 +358,10 @@
       sub = i === 0 ? '共 ' + N + ' 步，按「下一步」開始看' : XQ.SIDE_NAME[moves[i - 1].piece.side] + '　' + moves[i - 1].text;
       actionsCls = ' actions--review';
       actions =
+        btn('review-first', '', { icon: 'first', disabled: i === 0, aria: '回到開局' }) +
         btn('review-prev', '上一步', { icon: 'prev', disabled: i === 0 }) +
         btn('review-next', '下一步', { iconAfter: 'next', cls: 'btn--primary', disabled: i === N }) +
+        btn('review-last', '', { icon: 'last', disabled: i === N, aria: '跳到最後一步' }) +
         '<input class="scrub" type="range" min="0" max="' + N + '" value="' + i + '" data-action="review-scrub" aria-label="拖曳跳到第幾步">';
       trayN = i;
     }
@@ -371,7 +374,8 @@
     }).join('') + (caps.length > shown.length ? '<span class="chip chip--more">+' + (caps.length - shown.length) + '</span>' : '');
     var trayLabel = caps.length ? name + '吃掉了' + caps.map(function (p) { return XQ.NAMES[p.side][p.type]; }).join('、') : name + '還沒有吃到子';
 
-    return '<div class="card' + (S.draft && S.draft.by === side ? ' is-drafting' : '') + '">' +
+    var neutral = !!(S.undoAsk || S.confirmNew === side || (S.draft && S.draft.by !== side));
+    return '<div class="card' + (S.draft && S.draft.by === side ? ' is-drafting' : '') + (neutral ? ' is-neutral' : '') + '">' +
       '<p class="status-main">' + main + '</p>' +
       '<div class="side-tag">' + tag + '</div>' +
       '<p class="status-sub' + (subAlert ? ' is-alert' : '') + '">' + (sub || '') + '</p>' +
@@ -436,7 +440,12 @@
   /* ---------- 下棋與試走 ---------- */
 
   function reasonText(g, res, fx, fy, tx, ty) {
-    if (res.reason === 'self-check') return '這樣走會被將軍，換一步';
+    if (res.reason === 'self-check') {
+      var side = g.board[fy][fx].side;
+      var ck = XQ.checkers(XQ.applyMove(g.board, { fx: fx, fy: fy, tx: tx, ty: ty }), side)
+        .map(function (c) { return '「' + XQ.NAMES[c.piece.side][c.piece.type] + '」'; });
+      return '這樣走會被對方的' + (ck.join('、') || '棋子') + '將軍，換一步';
+    }
     if (res.reason === 'facing') return '帥和將不能面對面';
     return XQ.explain(g.board, fx, fy, tx, ty);
   }
@@ -631,6 +640,8 @@
     'new-game': newGame,
     'start-review': function () { S.phase = 'review'; S.reviewAt = 0; announce('復盤開始，共 ' + S.game.moves.length + ' 步'); save(); render(); },
     'end-review': function () { S.phase = 'over'; announce('離開復盤'); save(); render(); },
+    'review-first': function () { setReview(0); },
+    'review-last': function () { setReview(S.game.moves.length); },
     'review-prev': function () { setReview(S.reviewAt - 1); },
     'review-next': function () { setReview(S.reviewAt + 1); },
     'open-sheet': function (b) { openSheet(b.getAttribute('data-from'), false); },

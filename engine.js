@@ -338,7 +338,7 @@
   var api = {
     W: W, H: H, NAMES: NAMES, SIDE_NAME: SIDE_NAME,
     Game: Game, initialBoard: initialBoard, legalMovesFrom: legalMovesFrom,
-    checkMove: checkMove, inCheck: inCheck, notation: notation, other: other, explain: explain, checkers: checkers
+    checkMove: checkMove, inCheck: inCheck, notation: notation, other: other, explain: explain, checkers: checkers, applyMove: applyToBoard
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.XQ = api;

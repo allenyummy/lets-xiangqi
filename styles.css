@@ -138,7 +138,13 @@ body[data-layout="face"] .seat--b .card { rotate: 180deg; }
 body[data-phase="review"] .seat .status-main { color: var(--ink); }
 .seat--r { --side-color: var(--red); }
 .seat--b { --side-color: var(--black); }
-.status-sub.is-alert { color: var(--red); font-weight: 700; }
+.status-sub.is-alert { color: var(--ink); font-weight: 700; }
+.status-sub.is-alert::before {
+  content: "!"; display: inline-grid; place-items: center; vertical-align: 2px;
+  width: 1.15em; height: 1.15em; margin-right: .35em; border-radius: 50%;
+  background: var(--mark); color: #FFF; font: 700 .8em/1 var(--font-ui);
+}
+.card.is-neutral .status-main { color: var(--ink); }
 .card.is-drafting .status-main { color: var(--mark); }
 
 .side-tag { grid-area: side; display: flex; gap: 6px; }
@@ -162,22 +168,20 @@ body[data-phase="review"] .seat .status-main { color: var(--ink); }
 .actions { grid-area: actions; display: flex; gap: 8px; margin-top: 6px; }
 .actions:empty { display: none; }
 .status-sub:empty { display: none; }
-.actions > .btn { flex: 1 1 0; }
+.actions > .btn { flex: 1 1 0; min-width: 0; }
 .actions--over { display: grid; grid-template-columns: 1.2fr 1fr; }
 .actions--over:has(> :nth-child(3)) { grid-template-columns: 1.1fr 1.1fr auto; }
 .actions--over > :nth-child(3) { padding: 0 14px; }
-.actions--review { display: grid; grid-template-columns: 1fr 1fr; }
+.actions--review { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 56px; }
+.actions--review > .btn:is(:first-child, :nth-child(4)) { padding: 0; }
 .actions--review .scrub { grid-column: 1 / -1; }
 
 /* 座位不夠高時，依序收起：吃子列 → 縮小字與間距 */
+@container seat (max-height: 270px) { .actions--review .scrub { display: none; } }
 @container seat (max-height: 214px) {
-  .tray { display: none; }
-  .actions--review .scrub { display: none; }
 }
 @container seat (max-height: 176px) {
-  .card { padding: 10px 12px 10px 16px; gap: 2px 8px; grid-template-areas: "main main" "sub sub" "actions side"; }
-  .side-tag .icon-btn { min-height: 48px; }
-  .card:has(.actions:empty) { grid-template-areas: "main side" "sub sub"; }
+  .card { padding: 10px 12px 10px 16px; gap: 2px 8px; }
   .status-main { font-size: 24px; }
   .status-sub { font-size: 15px; }
   .actions { margin-top: 4px; }
@@ -288,7 +292,7 @@ body[data-layout="face"] .piece.is-b .glyph { rotate: 180deg; }
   transform: translate(calc((var(--x) + .5) * var(--cell)), calc((var(--y) + .5) * var(--cell)));
 }
 .mark--from { border: 2.5px dashed var(--mark); }
-.mark--to { box-shadow: 0 0 0 4px var(--mark); z-index: 3; }
+.mark--to { background: color-mix(in srgb, var(--mark) 24%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mark) 45%, transparent); z-index: 0; }
 
 .cursor {
   position: absolute; left: var(--pad); top: var(--pad);
@@ -388,13 +392,58 @@ body[data-phase="review"] .board { cursor: default; }
 
 body.is-drafting .board-lines text { fill: var(--mark); }
 
-.scrub { width: 100%; height: 44px; margin: 0; accent-color: var(--action); cursor: pointer; }
+.scrub { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--action); cursor: pointer; }
 .rules dl div.is-focus { background: #FFF; border-radius: 12px; padding: 8px; margin: -8px; box-shadow: inset 0 0 0 2px var(--action); }
 .rules .keys { font-size: 15px; }
 
-/* 窄卡片放兩顆小按鈕時，把小按鈕移到按鈕列，標題不被擠斷 */
+.status-main { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 座位的版面組合（後面的規則優先） ---------- */
+@media (max-height: 700px) { :root { --gutter: 10px; --gap: 8px; --seat-min: 138px; } }
+@media (orientation: portrait) and (min-width: 700px) { :root { --seat-min: 220px; } }
+
+/* 座位矮：吃子縮小，和副標放同一行 */
+@container seat (max-height: 214px) {
+  .card { grid-template-areas: "main side" "sub tray" "actions actions"; }
+  .tray { margin-top: 0; min-height: 22px; justify-self: end; }
+  .tray .chip { width: 22px; height: 22px; font-size: 14px; box-shadow: inset 0 0 0 1.25px currentColor; }
+  .tray .chip--more { width: auto; font-size: 13px; padding: 0 6px; }
+  .tray-empty { display: none; }
+}
+/* 座位窄、右上有兩顆小按鈕：小按鈕移到按鈕列旁 */
 @container seat (max-width: 380px) {
   .card:has(.side-tag > :nth-child(2)) { grid-template-areas: "main main" "sub sub" "tray tray" "actions side"; }
-  .card:has(.side-tag > :nth-child(2)):has(.actions:empty) .side-tag { justify-self: start; }
 }
-.status-main { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container seat (max-width: 340px) and (min-height: 215px) {
+  .card:has(.side-tag > :nth-child(2)) { grid-template-areas: "main main" "sub sub" "tray tray" "side side" "actions actions"; }
+  .card:has(.side-tag > :nth-child(2)) .side-tag { justify-self: start; }
+}
+@container seat (max-width: 380px) and (max-height: 214px) {
+  .card:has(.side-tag > :nth-child(2)) { grid-template-areas: "main main" "sub tray" "actions side"; }
+}
+@container seat (max-height: 176px) {
+  .card { grid-template-areas: "main main" "sub tray" "actions side"; }
+  .card:has(.actions--over > :nth-child(3)), .card:has(.actions--review) { grid-template-areas: "main side" "sub tray" "actions actions"; }
+  .card:has(.actions:empty) { grid-template-areas: "main side" "sub tray"; }
+  .actions--review { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 48px; }
+  .actions .btn, .actions--over .btn { padding: 0 12px; min-height: 48px; }
+  .card { row-gap: 2px; }
+  .actions { margin-top: 0; }
+  .side-tag .icon-btn, .side-tag .btn { min-height: 44px; }
+  .card:has(.actions--over) .tray { display: none; }
+  .card:has(.actions .btn--danger) { grid-template-areas: "main side" "sub sub" "actions actions"; }
+}
+.card:has(.side-tag > :nth-child(2)):has(.actions:empty) .side-tag { justify-self: start; }
+
+.actions--review .btn { padding: 0 10px; gap: 4px; }
+@container seat (max-width: 340px) {
+  .actions--review .btn:is(:nth-child(2), :nth-child(3)) svg { display: none; }
+}
+
+/* 直式：卡片貼著棋盤，留白放到螢幕邊緣，畫面比較集中 */
+@media not ((orientation: landscape) and (min-width: 820px)) {
+  .seat--b { align-items: flex-end; }
+  .seat--r { align-items: flex-start; }
+  .table { align-content: center; }
+}
+html, body { touch-action: manipulation; }
