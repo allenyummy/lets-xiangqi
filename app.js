@@ -292,7 +292,7 @@
       var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy);
       var ux = dx / len, uy = dy / len, a = .3, b = Math.min(.47, len - a);
       var side = mv.piece.side, last = i === dm.length - 1;
-      lines += '<circle class="trail-from is-' + side + '" cx="' + x1 + '" cy="' + y1 + '" r=".4"/>';
+      lines += '<circle class="trail-from is-' + side + '" cx="' + x1 + '" cy="' + y1 + '" r=".34"/>';
       if (len - a - b > .02) lines += '<line class="trail-line is-' + side + (last ? ' is-last' : '') + '" x1="' + (x1 + ux * a) + '" y1="' + (y1 + uy * a) +
         '" x2="' + (x2 - ux * b) + '" y2="' + (y2 - uy * b) + '" marker-end="url(#trail-head-' + side + ')"/>';
       var k = mv.tx + ',' + mv.ty;
@@ -596,7 +596,13 @@
       return;
     }
     if (!S.sel) {
-      if (p) { say(speaker, (S.draft ? '試走中，' : '現在') + '輪到' + XQ.SIDE_NAME[side] + '，點' + XQ.SIDE_NAME[side] + '的棋子'); nudge(x, y); }
+      if (p) {
+        if (S.draft) say(S.draft.by, '試走中，輪到' + XQ.SIDE_NAME[side] + '，點' + XQ.SIDE_NAME[side] + '的棋子');
+        else say(p.side, '現在輪到' + XQ.SIDE_NAME[side] + '，等對方走完');
+        nudge(x, y);
+      } else {
+        say(null);
+      }
       render();
       return;
     }
@@ -745,6 +751,15 @@
   });
 
   var sheet = document.getElementById('sheet');
+  function scrollSheetToCenter(el) {
+    if (!el) return;
+    var top = 0, cur = el;
+    while (cur && cur !== sheet && sheet.contains(cur)) {
+      top += cur.offsetTop;
+      cur = cur.offsetParent;
+    }
+    sheet.scrollTop = Math.max(0, top - (sheet.clientHeight - el.offsetHeight) / 2);
+  }
   function openSheet(from, rules) {
     S.sheetFrom = from === 'b' ? 'b' : 'r';
     var flip = S.layout === 'face' && S.sheetFrom === 'b';
@@ -759,8 +774,9 @@
     sheet.showModal();
     if (rules) {
       var row = sheet.querySelector('.rules .is-focus');
-      (row || details.querySelector('summary')).scrollIntoView({ block: 'center' });
+      var target = row || details.querySelector('summary');
       details.querySelector('summary').focus({ preventScroll: true });
+      requestAnimationFrame(function () { scrollSheetToCenter(target); });
     }
   }
 

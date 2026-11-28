@@ -16,10 +16,11 @@
   --red: #B3261E;
   --black: #231A14;
   --disc: #FFF8F0;
-  --action: #B8470A;
-  --action-press: #9C3B07;
+  --action: #9A5B00;
+  --action-press: #7E4A00;
   --mark: #7A4E2A;
   --draft: #FFF3E2;
+  --review-board: #FAF3EA;
 
   --font-ui: "XQ Sans", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-display: "XQ Round", "XQ Sans", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
@@ -185,11 +186,11 @@ body[data-phase="review"] .seat .status-main { color: var(--ink); }
 /* 座位不夠高時，依序收起：吃子列 → 縮小字與間距 */
 @container seat (max-height: 270px) { .actions--review .scrub { display: none; } }
 @container seat (max-height: 176px) {
-  .card { padding: 10px 12px 10px 16px; gap: 2px 8px; }
+  .card { padding: 8px 12px 8px 14px; gap: 2px 8px; }
   .status-main { font-size: 24px; }
-  .status-sub { font-size: 15px; }
-  .actions { margin-top: 4px; }
-  .btn { min-height: 48px; font-size: 17px; }
+  .status-sub { font-size: 17px; line-height: 1.3; }
+  .actions { margin-top: 2px; }
+  .btn { min-height: 46px; font-size: 17px; }
 }
 @container card (max-width: 400px) {
   .actions--over .btn { padding: 0 10px; gap: 4px; font-size: 18px; }
@@ -220,7 +221,7 @@ body[data-phase="review"] .seat .status-main { color: var(--ink); }
 .btn--wide { width: 100%; }
 .btn--small { min-height: 48px; padding: 0 14px; font-size: 17px; }
 .btn--icon { padding: 0; width: 56px; flex: none; }
-.btn:disabled { cursor: default; background: transparent; color: #8C7262; box-shadow: inset 0 0 0 1.5px var(--line-soft); }
+.btn:disabled { cursor: default; background: transparent; color: #6E5443; box-shadow: inset 0 0 0 1.5px var(--line-soft); }
 .seat:not(.is-active) .btn--quiet { background: rgba(255, 255, 255, .6); }
 
 .icon-btn {
@@ -253,6 +254,7 @@ body[data-phase="review"] .seat .status-main { color: var(--ink); }
 }
 .board:focus-visible { outline-offset: 4px; border-radius: calc(var(--cell) * .3); }
 body.is-drafting .board { background: var(--draft); box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--mark), 0 14px 36px -14px rgba(110, 62, 24, .28); }
+body[data-phase="review"] .board { background: var(--review-board); box-shadow: 0 0 0 2px var(--line-soft), 0 14px 36px -14px rgba(110, 62, 24, .24); }
 .board-lines { position: absolute; inset: var(--pad); width: calc(100% - 2 * var(--pad)); height: calc(100% - 2 * var(--pad)); overflow: visible; }
 .board-lines .grid, .board-lines .post { stroke: var(--line); stroke-width: 1.4; fill: none; vector-effect: non-scaling-stroke; }
 .board-lines .frame { stroke: var(--line); stroke-width: 2.4; fill: none; vector-effect: non-scaling-stroke; }
@@ -397,7 +399,7 @@ body[data-layout="face"] .win-banner.is-for-b .win-card { rotate: 180deg; }
   transform: translate(calc((var(--x) + .5) * var(--cell)), calc((var(--y) + .5) * var(--cell)));
 }
 .mark--from { border: 2.5px dashed var(--mark); }
-.mark--to { background: color-mix(in srgb, var(--mark) 24%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mark) 45%, transparent); z-index: 0; }
+.mark--to { background: color-mix(in srgb, var(--mark) 32%, transparent); box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--mark) 58%, transparent); z-index: 0; }
 
 .cursor {
   position: absolute; left: var(--pad); top: var(--pad);
@@ -444,7 +446,7 @@ body[data-phase="review"] .board { cursor: default; }
 @keyframes sheet-in { from { translate: 0 24px; opacity: 0; } }
 .sheet.is-flipped[open] { animation-name: sheet-in-flipped; }
 @keyframes sheet-in-flipped { from { translate: 0 -24px; opacity: 0; } }
-.sheet-inner { padding: 12px 20px 22px; display: grid; gap: 20px; }
+.sheet-inner { position: relative; padding: 12px 20px 22px; display: grid; gap: 20px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
 .sheet-head h2 { margin: 0; font: 400 26px/1.2 var(--font-display); }
 
@@ -516,10 +518,11 @@ body.is-drafting .board-lines text { fill: var(--mark); }
 @media (max-height: 700px) { :root { --gutter: 8px; --gap: 6px; --seat-min: 112px; } }
 @media (orientation: portrait) and (min-width: 700px) { :root { --seat-min: 220px; } }
 
-/* 座位矮：吃子縮小，和副標放同一行 */
+/* 座位矮：吃子縮小，和副標放同一行；副標為空時吃子靠左 */
 @container seat (max-height: 214px) {
   .card { grid-template-areas: "main side" "sub tray" "actions actions"; }
   .tray { margin-top: 0; min-height: 22px; justify-self: end; }
+  .card:has(.status-sub:empty) .tray { justify-self: start; grid-column: 1 / -1; }
   .tray .chip { width: 22px; height: 22px; font-size: 14px; box-shadow: inset 0 0 0 1.25px currentColor; }
   .tray .chip--more { width: auto; font-size: 13px; padding: 0 6px; }
   .tray-empty { display: none; }
@@ -542,6 +545,41 @@ body.is-drafting .board-lines text { fill: var(--mark); }
   .actions--review > .btn:is(:nth-child(2), :nth-child(3)) svg { display: none; }
   .actions--review > .btn:is(:first-child, :nth-child(4)) { order: 2; width: 100%; padding: 0; }
   .actions--review .scrub { order: 3; }
+}
+/* 直式平板大座位（如 820×1180）：卡片放大、字大、按鈕 62px 高，方便長輩 */
+@container seat (min-width: 560px) and (min-height: 190px) {
+  .card {
+    max-width: 680px;
+    padding: 20px 22px 20px 26px;
+    gap: 6px 14px;
+  }
+  .status-main { font-size: clamp(36px, 5.2cqi, 44px); }
+  .seat.is-winner .status-main { font-size: clamp(40px, 5.8cqi, 48px); }
+  .status-sub { font-size: 21px; }
+  .btn { min-height: 62px; padding: 0 24px; font-size: 21px; }
+  .icon-btn { min-height: 56px; height: 56px; padding: 0 18px; font-size: 19px; gap: 6px; }
+  .tray { min-height: 34px; gap: 5px; }
+  .tray .chip { width: 34px; height: 34px; font-size: 20px; }
+}
+/* 橫式平板高座位（如 1024×768、1180×820、1366×1024）：善用座位高度並放大字級與按鈕 */
+@container seat (min-height: 500px) {
+  .card {
+    min-height: min(360px, 54%);
+    grid-template-rows: auto auto auto 1fr auto;
+    align-content: start;
+    padding: 22px 20px;
+    gap: 8px;
+  }
+  .card .actions { align-self: end; }
+  .card .side-tag { align-self: end; margin-top: 8px; }
+  .status-main { font-size: clamp(34px, 13.5cqi, 42px); }
+  .seat.is-winner .status-main { font-size: clamp(36px, 14.5cqi, 46px); }
+  .status-sub { font-size: clamp(20px, 7.6cqi, 22px); -webkit-line-clamp: 3; }
+  .actions > .btn, .btn { min-height: 60px; font-size: 20px; }
+  .icon-btn { min-height: 56px; height: 56px; padding: 0 16px; font-size: 19px; gap: 6px; }
+  .actions--review > .btn:is(:nth-child(2), :nth-child(3)) { font-size: 18px; }
+  .tray { min-height: 32px; gap: 4px; }
+  .tray .chip { width: 32px; height: 32px; font-size: 19px; }
 }
 /* 座位窄、右上有兩顆小按鈕：小按鈕移到按鈕列旁 */
 @container seat (max-width: 380px) {
@@ -612,20 +650,23 @@ html, body { touch-action: manipulation; }
 }
 
 /* ---------- 矮螢幕（如 iPhone 13 Safari 390×664）的終局／復盤卡片 ----------
-   座位最少 124px；終局與復盤卡片把「設定／離開」縮成圖示放進按鈕列，才放得下。 */
-@media (max-height: 700px) { :root { --seat-min: 124px; } }
+   省下邊距與棋盤內距讓棋盤格加大；保留「設定／離開」文字並置於標題旁，按鈕維持 ≥44px 且絕不出卡片。 */
+@media (max-height: 700px) { :root { --gutter: 6px; --gap: 4px; --board-pad: 4px; --seat-min: 128px; } }
 @container seat (max-height: 176px) {
-  .card.card:has(.actions--over), .card.card:has(.actions--review), .card.card:has(.actions .btn--danger) { grid-template-areas: "main main" "sub tray" "actions side"; }
-  .card:has(.actions .btn--danger) .side-tag .icon-btn span,
-  .card:has(.actions--over) .side-tag .icon-btn span,
-  .card:has(.actions--review) .side-tag .icon-btn span { display: none; }
-  .card:has(.actions .btn--danger) .side-tag :is(.icon-btn, .btn),
+  .card { padding: 6px 12px 6px 14px; row-gap: 2px; }
+  .actions { margin-top: 0; }
+  .card.card:has(.actions--over),
+  .card.card:has(.actions--review),
+  .card.card:has(.actions .btn--danger) { grid-template-areas: "main side" "sub sub" "actions actions"; }
+  .card:has(.actions--over) .status-sub,
+  .card:has(.actions--review) .status-sub,
+  .card:has(.actions .btn--danger) .status-sub { -webkit-line-clamp: 1; }
   .card:has(.actions--over) .side-tag :is(.icon-btn, .btn),
-  .card:has(.actions--review) .side-tag :is(.icon-btn, .btn) { width: 48px; min-width: 48px; min-height: 48px; padding: 0; font-size: 0; justify-content: center; }
-  .card:has(.actions--review) .side-tag .btn svg { width: 22px; height: 22px; }
+  .card:has(.actions--review) .side-tag :is(.icon-btn, .btn),
+  .card:has(.actions .btn--danger) .side-tag :is(.icon-btn, .btn) { min-height: 44px; height: 44px; padding: 0 12px; font-size: 16px; }
+  .actions .btn, .actions--over .btn { padding: 0 10px; min-height: 44px; font-size: 17px; }
   .actions--review { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px; }
   .actions--review .btn:is(:nth-child(2), :nth-child(3)) svg { display: none; }
-  .actions--over .btn { padding: 0 10px; }
   .actions--over .btn svg { display: none; }
   /* 被將軍等警告：整行給警告，吃子列先收起來 */
   .card.card:has(.status-sub.is-alert) { grid-template-areas: "main side" "sub sub"; }
